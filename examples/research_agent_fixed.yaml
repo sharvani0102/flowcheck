@@ -1,0 +1,63 @@
+# The same agent with every FlowCheck finding fixed. Run:
+#   flowcheck examples/research_agent_fixed.yaml
+name: research_agent
+goal: Answer a question from a set of papers.
+parameters:
+  question: "What limits context length in transformers?"
+  papers: ["attention.pdf", "longformer.pdf", "flash.pdf"]
+
+workflow:
+  - task:
+      name: plan
+      instruction: |
+        Plan how to answer: {{question}}
+      save_as: research_plan
+
+  - set_variable:
+      name: all_notes
+      value: ""
+
+  - for_each:
+      variable: paper
+      in: papers
+      limit: 3
+      steps:
+        - task:
+            name: read_paper
+            instruction: |
+              Read {{paper}} following {{research_plan}} and take notes.
+              Notes so far: {{all_notes}}
+              Return the notes so far plus your new notes.
+            save_as: all_notes
+
+  - task:
+      name: synthesise
+      instruction: |
+        Using these notes: {{all_notes}}
+        Answer {{question}}. End with CONFIDENCE: high or CONFIDENCE: low.
+      save_as: draft_answer
+
+  - task:
+      name: rate_confidence
+      instruction: "Reply with exactly high or low: how confident is this answer? {{draft_answer}}"
+      save_as: confidence
+
+  - set_variable:
+      name: extra_evidence
+      value: "none needed"
+
+  - if:
+      condition: "confidence == low"
+      then:
+        - task:
+            name: dig_deeper
+            instruction: "Find more evidence for {{question}}."
+            save_as: extra_evidence
+
+  - task:
+      name: final_answer
+      instruction: |
+        Draft: {{draft_answer}}
+        Extra evidence: {{extra_evidence}}
+        Write the final answer.
+      save_as: answer

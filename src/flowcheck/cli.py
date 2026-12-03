@@ -34,6 +34,13 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="workflow YAML files, or directories to search for *.yaml")
     ap.add_argument("--format", choices=("text", "json"), default="text")
     ap.add_argument("--rules", help="comma-separated rule ids to run (default: all)")
+    ap.add_argument("--assume-parameters", action="store_true",
+                    help="treat the YAML's parameter values as the values the workflow "
+                         "runs with (by default they are unknown inputs, since runners "
+                         "and callers can override them)")
+    ap.add_argument("--path-insensitive", action="store_true",
+                    help="phase-one mode: assume every branch can be taken and every "
+                         "loop can run zero times")
     ap.add_argument("--version", action="version", version=f"flowcheck {__version__}")
     args = ap.parse_args(argv)
 
@@ -41,7 +48,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     files = _expand(args.paths)
     if not files:
         ap.error("no YAML files found")
-    results = [check_file(f, rules) for f in files]
+    results = [check_file(f, rules, path_sensitive=not args.path_insensitive,
+                          assume_parameters=args.assume_parameters) for f in files]
     out = format_json(results) if args.format == "json" else format_text(results)
     sys.stdout.write(out)
     if any(r.parse_error for r in results):

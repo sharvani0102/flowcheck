@@ -1,0 +1,57 @@
+# expect: FC002 node=use_draft var=draft
+# expect: FC002 node=use_note var=note
+# expect: FC002 node=use_result var=result
+# The path analysis must not remove these warnings:
+# - the counter starts at 5, so `tries < 3` is false and the loop never runs;
+# - the bound is a parameter, which a runner can override (unknown by default);
+# - the counter comes from an LLM answer, whose value is unknown.
+name: fc002_path_facts_not_proven
+goal: Loops whose first iteration can't be proven.
+parameters:
+  limit: 3
+workflow:
+  - set_variable:
+      name: tries
+      value: 5
+  - while:
+      condition: "tries < 3"
+      steps:
+        - task:
+            name: write_draft
+            instruction: "Write a draft."
+            save_as: draft
+        - increment: tries
+  - task:
+      name: use_draft
+      instruction: "Use {{draft}}."
+  - set_variable:
+      name: round
+      value: 0
+  - while:
+      condition: "round < limit"
+      steps:
+        - task:
+            name: write_note
+            instruction: "Write a note."
+            save_as: note
+        - increment: round
+  - task:
+      name: use_note
+      instruction: "Use {{note}}."
+  - task:
+      name: pick_count
+      instruction: "How many rounds? Answer with a number."
+      save_as: n
+  - while:
+      condition: "n > 0"
+      steps:
+        - task:
+            name: compute
+            instruction: "Compute."
+            save_as: result
+        - set_variable:
+            name: n
+            value: 0
+  - task:
+      name: use_result
+      instruction: "Use {{result}}."

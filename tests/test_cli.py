@@ -41,3 +41,14 @@ def test_directory_argument(capsys):
     code = main([str(FIXTURES / "fc002")])
     assert code == 0
     assert "file(s)" in capsys.readouterr().out
+
+
+def test_demo_examples(capsys):
+    """The live-demo files in examples/ must keep showing what the demo says."""
+    from conftest import ROOT
+    from flowcheck import check_file
+
+    buggy = check_file(str(ROOT / "examples" / "research_agent_buggy.yaml"))
+    assert sorted(f.rule_id for f in buggy.findings) == \
+        ["FC001", "FC002", "FC004", "FC005", "FC005", "FC006"]
+    assert main([str(ROOT / "examples" / "research_agent_fixed.yaml")]) == 0

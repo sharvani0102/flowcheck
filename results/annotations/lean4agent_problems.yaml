@@ -81,11 +81,13 @@ problems:
           but receives no earlier output. (It can partly recover them with `git diff` on disk,
           the tool side channel, which is why FC004 is a warning.)
       - text: "The `for_each` probe_edge_case body has NO save_as — per-edge-case findings evaporate"
-        classification: flowcheck-gap
+        classification: caught
+        expect:
+          - {rule: FC006, node: probe_edge_case}
         reasoning: >-
-          Visible from the YAML (an LLM step in a loop body whose output is never saved), but
-          FlowCheck only checks reads, not outputs that are produced and dropped. A
-          "discarded output" rule would cover it.
+          Phase two: FC006 (discarded output) flags it. probe_edge_case is a task in the loop
+          body with no save_as, and nothing reads prev_output after it, so each iteration's
+          answer is lost. (Phase one listed this as a FlowCheck gap.)
       - text: "`reproduction_retry` overwrites repro_report in the then-branch but the else-branch writes nothing"
         classification: needs-annotations
         reasoning: >-
@@ -105,8 +107,10 @@ problems:
     lean_verdict: "hoareSound = false, infoSound = false (failed_workflow_3.lean:735-736)"
     items:
       - text: "`for_each` body step `inspect_candidate` has NO save_as — scouting results are lost"
-        classification: flowcheck-gap
-        reasoning: "Same as swe/failed_workflow_2 item 2: discarded outputs are not checked."
+        classification: caught
+        expect:
+          - {rule: FC006, node: inspect_candidate}
+        reasoning: "Phase two: FC006 flags it, as for swe/failed_workflow_2's probe_edge_case. (Phase one listed this as a FlowCheck gap.)"
       - text: "`adjust_fix_once` runs exactly once and flows straight into edge_case_plan WITHOUT a second verify step"
         classification: needs-annotations
         reasoning: "A missing verification step is a goal-coverage property, not information flow."
@@ -162,12 +166,6 @@ problems:
           count set_variable as a producer of an information atom. That distinction needs its
           annotations; FlowCheck correctly reports no undefined read here.
     extra_findings:
-      - rule: FC002
-        node: finalize_multi_answer
-        note: >-
-          option_judgment is only written inside the recheck `while`, which FlowCheck must assume
-          may run zero times. Here it always runs (recheck_count starts at 0 < 3), so this is a
-          path-sensitivity false positive that phase two should discharge.
       - rule: FC004
         node: keywords
         note: >-
@@ -185,12 +183,14 @@ problems:
           - rule: FC001
             node: "for_each keyword in question_analysis.keywords"
             var: question_analysis.keywords
+          - {rule: FC006, node: search_keyword_in_paper}
         reasoning: >-
           FlowCheck finds the step broken for a different, concrete reason. `keyword` *is*
           bound (it is the for_each variable), but the loop is `in: question_analysis.keywords`,
           which AgentSPEX looks up as one flat key (control.py:167-169). So the loop runs once
           with keyword = "question_analysis.keywords". The missing save_as (results dropped) is
-          not checked by FlowCheck (see swe/failed_workflow_2 item 2).
+          reported too, by FC006 (phase two).
+
     extra_findings:
       - rule: FC004
         node: section_headings
@@ -210,13 +210,10 @@ problems:
         classification: needs-annotations
         reasoning: >-
           A validated, consolidated verdict is an output-quality property. In the current YAML
-          the finaliser reads combined_judgment, which exists on every path except a
-          zero-iteration recheck loop (FC002, a path-sensitivity false positive like
-          elaip/failed_workflow_1's).
-    extra_findings:
-      - rule: FC002
-        node: finalize_multi_answer
-        note: "combined_judgment is only written inside the recheck while loop; same pattern as elaip/failed_workflow_1."
+          the finaliser reads combined_judgment, which is written inside the recheck loop.
+          Phase one warned (FC002) that the loop might run zero times; phase two's path
+          analysis proves it always runs (recheck_count is set to 0 just before
+          `while recheck_count < 3`), so FlowCheck now correctly reports nothing here.
 
 passed_findings:
   - workflow: swe/passed_workflow_3
@@ -227,9 +224,11 @@ passed_findings:
     reasoning: >-
       fix_description is only written inside `while fix_attempt < max_fix_attempts`. The loop
       always runs at least once, because fix_attempt is set to 0 just before it and
-      max_fix_attempts is 3; the Lean4Agent IR records loop_executes_at_least_once: true. FlowCheck
-      is path-insensitive and must assume zero iterations. Phase two's feasibility oracle
-      would discharge this.
+      max_fix_attempts is 3; the Lean4Agent IR records loop_executes_at_least_once: true. Phase
+      two's path analysis proves the loop runs only when it may use the parameter's value:
+      `flowcheck --assume-parameters` removes this warning. By default parameters are unknown
+      inputs (benchmark runners overwrite them), and max_fix_attempts: 0 would really skip
+      the loop, so the default keeps the warning.
   - workflow: elaip/passed_workflow_3
     rule: FC001
     node: "for_each keyword in question_keywords.keywords"
@@ -259,3 +258,11 @@ passed_findings:
       is "Source: question_analysis ... Extract the keywords field from the question analysis
       JSON", but question_analysis is never passed with {{...}}, so the model gets no analysis to
       extract from. This is the same pattern as the `keywords` task in elaip/failed_workflow_1.
+  - workflow: swe/passed_workflow_3
+    rule: FC006
+    node: revert_changes
+    verdict: false-positive
+    reasoning: >-
+      revert_changes is a task in the fix loop with no save_as, but its job is a side effect:
+      it reverts the working tree with tools before the next attempt. Its answer isn't needed,
+      which is the case FC006's hint tells the user to ignore.

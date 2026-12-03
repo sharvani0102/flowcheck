@@ -130,6 +130,8 @@ class Workflow:
     scopes: Dict[int, Scope]
     traps: List[Trap] = field(default_factory=list)
     raw: Any = None
+    #: Parameters whose value comes from ``${VAR...}`` and so can change per run.
+    env_parameters: Set[str] = field(default_factory=set)
 
     def __post_init__(self) -> None:
         self._succ: Dict[int, List[Edge]] = {n: [] for n in self.nodes}

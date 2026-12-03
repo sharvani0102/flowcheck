@@ -1,0 +1,1456 @@
+{
+  "flowcheck_version": "0.2.0",
+  "reference_commit": "e6a78cb",
+  "fc004_implemented": true,
+  "benchmarks": [
+    {
+      "id": "swe/passed_workflow_1",
+      "benchmark": "SWE-Bench Verified",
+      "file": "experiments/SWE_bench_verified/passed_workflow_1.yaml",
+      "lean4agent_label": "passed",
+      "verdict": "pass",
+      "verdict_spec_rules": "pass",
+      "counts": {},
+      "findings": []
+    },
+    {
+      "id": "swe/passed_workflow_2",
+      "benchmark": "SWE-Bench Verified",
+      "file": "experiments/SWE_bench_verified/passed_workflow_2.yaml",
+      "lean4agent_label": "passed",
+      "verdict": "warn",
+      "verdict_spec_rules": "warn",
+      "counts": {
+        "FC004": 1
+      },
+      "findings": [
+        {
+          "rule_id": "FC004",
+          "severity": "warning",
+          "node_id": "workflow[0].step",
+          "message": "its instruction says \"your fix\", referring to earlier work, but this is a step with no earlier step in its history (tasks don't add to it) and it receives no earlier step's output through {{...}}. Unless it reads that work back from files with a tool, it cannot see it",
+          "hint": "save the earlier result with save_as and pass it with {{...}}",
+          "node_name": "present_problem",
+          "node_type": "step",
+          "line": 37,
+          "variable": null
+        }
+      ]
+    },
+    {
+      "id": "swe/passed_workflow_3",
+      "benchmark": "SWE-Bench Verified",
+      "file": "experiments/SWE_bench_verified/passed_workflow_3.yaml",
+      "lean4agent_label": "passed",
+      "verdict": "warn",
+      "verdict_spec_rules": "warn",
+      "counts": {
+        "FC006": 1,
+        "FC002": 1
+      },
+      "findings": [
+        {
+          "rule_id": "FC006",
+          "severity": "warning",
+          "node_id": "workflow[6].while.steps[4].if.else[1].task",
+          "message": "this task runs inside `while fix_attempt < max_fix_attempts` (line 185) but has no save_as, and nothing reads prev_output after it, so its answer is discarded on every iteration",
+          "hint": "add save_as (a templated name such as 'notes_{{item}}' keeps one per iteration), or ignore this if the task only acts through tools",
+          "node_name": "revert_changes",
+          "node_type": "task",
+          "line": 362,
+          "variable": null
+        },
+        {
+          "rule_id": "FC002",
+          "severity": "warning",
+          "node_id": "workflow[7].if.then[0].task",
+          "message": "{{fix_description}} may be undefined here: it is not written when `while fix_attempt < max_fix_attempts` runs zero times (line 185)",
+          "hint": "make sure 'fix_description' is written on every path, e.g. initialise it with set_variable before the branch or loop",
+          "node_name": "create_patch",
+          "node_type": "task",
+          "line": 394,
+          "variable": "fix_description"
+        }
+      ]
+    },
+    {
+      "id": "swe/failed_workflow_1",
+      "benchmark": "SWE-Bench Verified",
+      "file": "experiments/SWE_bench_verified/failed_workflow_1.yaml",
+      "lean4agent_label": "failed",
+      "verdict": "warn",
+      "verdict_spec_rules": "warn",
+      "counts": {
+        "FC004": 3
+      },
+      "findings": [
+        {
+          "rule_id": "FC004",
+          "severity": "warning",
+          "node_id": "workflow[2].task",
+          "message": "its instruction says \"your fix\", referring to earlier work, but this is a task, which has no conversation history and it receives no earlier step's output through {{...}}. Unless it reads that work back from files with a tool, it cannot see it",
+          "hint": "save the earlier result with save_as and pass it with {{...}}",
+          "node_name": "implement_fix",
+          "node_type": "task",
+          "line": 108,
+          "variable": null
+        },
+        {
+          "rule_id": "FC004",
+          "severity": "warning",
+          "node_id": "workflow[3].task",
+          "message": "its instruction says \"your fix\", referring to earlier work, but this is a task, which has no conversation history and it receives no earlier step's output through {{...}}. Unless it reads that work back from files with a tool, it cannot see it",
+          "hint": "save the earlier result with save_as and pass it with {{...}}",
+          "node_name": "verify_fix",
+          "node_type": "task",
+          "line": 134,
+          "variable": null
+        },
+        {
+          "rule_id": "FC004",
+          "severity": "warning",
+          "node_id": "workflow[4].task",
+          "message": "its instruction says \"Your fix\", referring to earlier work, but this is a task, which has no conversation history and it receives no earlier step's output through {{...}}. Unless it reads that work back from files with a tool, it cannot see it",
+          "hint": "save the earlier result with save_as and pass it with {{...}}",
+          "node_name": "submit_patch",
+          "node_type": "task",
+          "line": 155,
+          "variable": null
+        }
+      ]
+    },
+    {
+      "id": "swe/failed_workflow_2",
+      "benchmark": "SWE-Bench Verified",
+      "file": "experiments/SWE_bench_verified/failed_workflow_2.yaml",
+      "lean4agent_label": "failed",
+      "verdict": "fail",
+      "verdict_spec_rules": "warn",
+      "counts": {
+        "FC005": 1,
+        "FC006": 1,
+        "FC004": 1
+      },
+      "findings": [
+        {
+          "rule_id": "FC005",
+          "severity": "error",
+          "node_id": "workflow[2].if",
+          "message": "the condition part 'repro_report contains could_not_reproduce' is neither a comparison (== != < > <= >=) nor a variable name, so AgentSPEX evaluates it as false every time (conditions.py:142-206); the 'then' branch never runs",
+          "hint": "rewrite it as a supported comparison, or compute a flag with a step and test that",
+          "node_name": "if repro_report contains could_not_reproduce",
+          "node_type": "if",
+          "line": 137,
+          "variable": null
+        },
+        {
+          "rule_id": "FC006",
+          "severity": "warning",
+          "node_id": "workflow[6].for_each.steps[0].task",
+          "message": "this task runs inside `for_each edge_case in edge_case_list` (line 243) but has no save_as, and nothing reads prev_output after it, so its answer is discarded on every iteration",
+          "hint": "add save_as (a templated name such as 'notes_{{item}}' keeps one per iteration), or ignore this if the task only acts through tools",
+          "node_name": "probe_edge_case",
+          "node_type": "task",
+          "line": 248,
+          "variable": null
+        },
+        {
+          "rule_id": "FC004",
+          "severity": "warning",
+          "node_id": "workflow[7].task",
+          "message": "its instruction says \"your changes\", referring to earlier work, but this is a task, which has no conversation history and it receives no earlier step's output through {{...}}. Unless it reads that work back from files with a tool, it cannot see it",
+          "hint": "pass the earlier result explicitly, e.g. {{diagnosis}} or {{edge_case_list}} or {{fix_result}}",
+          "node_name": "create_and_submit_patch",
+          "node_type": "task",
+          "line": 275,
+          "variable": null
+        }
+      ]
+    },
+    {
+      "id": "swe/failed_workflow_3",
+      "benchmark": "SWE-Bench Verified",
+      "file": "experiments/SWE_bench_verified/failed_workflow_3.yaml",
+      "lean4agent_label": "failed",
+      "verdict": "fail",
+      "verdict_spec_rules": "warn",
+      "counts": {
+        "FC004": 3,
+        "FC006": 1,
+        "FC005": 2
+      },
+      "findings": [
+        {
+          "rule_id": "FC004",
+          "severity": "warning",
+          "node_id": "workflow[0].task",
+          "message": "its instruction says \"your fix\", referring to earlier work, but this is a task, which has no conversation history and it receives no earlier step's output through {{...}}. Unless it reads that work back from files with a tool, it cannot see it",
+          "hint": "save the earlier result with save_as and pass it with {{...}}",
+          "node_name": "orient_and_scan",
+          "node_type": "task",
+          "line": 38,
+          "variable": null
+        },
+        {
+          "rule_id": "FC004",
+          "severity": "warning",
+          "node_id": "workflow[2].task",
+          "message": "its instruction names 'candidate_files_report' in plain text, referring to earlier work, but this is a task, which has no conversation history and it receives no earlier step's output through {{...}}. Unless it reads that work back from files with a tool, it cannot see it",
+          "hint": "pass the earlier result explicitly, e.g. {{candidate_files_report}}",
+          "node_name": "candidate_file_list",
+          "node_type": "task",
+          "line": 109,
+          "variable": "candidate_files_report"
+        },
+        {
+          "rule_id": "FC006",
+          "severity": "warning",
+          "node_id": "workflow[3].for_each.steps[0].task",
+          "message": "this task runs inside `for_each candidate_path in candidate_file_list` (line 124) but has no save_as, and nothing reads prev_output after it, so its answer is discarded on every iteration",
+          "hint": "add save_as (a templated name such as 'notes_{{item}}' keeps one per iteration), or ignore this if the task only acts through tools",
+          "node_name": "inspect_candidate",
+          "node_type": "task",
+          "line": 129,
+          "variable": null
+        },
+        {
+          "rule_id": "FC005",
+          "severity": "error",
+          "node_id": "workflow[6].switch",
+          "message": "this switch has no string 'variable' key, so AgentSPEX looks up None, no case ever matches, and it always runs 'default' (control.py:405-417). YAML 1.1 read one of its keys as the boolean True (this happens to 'on:', 'yes:', 'no:', 'off:')",
+          "hint": "use 'variable: <name>' (quote YAML keys like 'on')",
+          "node_name": "switch (no variable)",
+          "node_type": "switch",
+          "line": 184,
+          "variable": null
+        },
+        {
+          "rule_id": "FC005",
+          "severity": "error",
+          "node_id": "workflow[8].if",
+          "message": "the condition part 'post_fix_verification contains 'REPRO_AFTER_FIX: fail'' is neither a comparison (== != < > <= >=) nor a variable name, so AgentSPEX evaluates it as false every time (conditions.py:142-206); the 'then' branch never runs",
+          "hint": "rewrite it as a supported comparison, or compute a flag with a step and test that",
+          "node_name": "if post_fix_verification contains 'REPRO_AFTER_FIX: fail'",
+          "node_type": "if",
+          "line": 264,
+          "variable": null
+        },
+        {
+          "rule_id": "FC004",
+          "severity": "warning",
+          "node_id": "workflow[10].task",
+          "message": "its instruction says \"your changes\", referring to earlier work, but this is a task, which has no conversation history and it receives no earlier step's output through {{...}}. Unless it reads that work back from files with a tool, it cannot see it",
+          "hint": "pass the earlier result explicitly, e.g. {{candidate_file_list}} or {{candidate_files_report}} or {{fix_adjustment}}",
+          "node_name": "create_and_submit_patch",
+          "node_type": "task",
+          "line": 311,
+          "variable": null
+        }
+      ]
+    },
+    {
+      "id": "elaip/passed_workflow_1",
+      "benchmark": "ELAIP-Bench",
+      "file": "experiments/elaipbench/passed_workflow_1.yaml",
+      "lean4agent_label": "passed",
+      "verdict": "warn",
+      "verdict_spec_rules": "warn",
+      "counts": {
+        "FC004": 1
+      },
+      "findings": [
+        {
+          "rule_id": "FC004",
+          "severity": "warning",
+          "node_id": "workflow[3].task",
+          "message": "its instruction names 'question_analysis' in plain text, referring to earlier work, but this is a task, which has no conversation history and it receives no earlier step's output through {{...}}. Unless it reads that work back from files with a tool, it cannot see it",
+          "hint": "pass the earlier result explicitly, e.g. {{question_analysis}}",
+          "node_name": "search_keywords",
+          "node_type": "task",
+          "line": 88,
+          "variable": "question_analysis"
+        }
+      ]
+    },
+    {
+      "id": "elaip/passed_workflow_2",
+      "benchmark": "ELAIP-Bench",
+      "file": "experiments/elaipbench/passed_workflow_2.yaml",
+      "lean4agent_label": "passed",
+      "verdict": "pass",
+      "verdict_spec_rules": "pass",
+      "counts": {},
+      "findings": []
+    },
+    {
+      "id": "elaip/passed_workflow_3",
+      "benchmark": "ELAIP-Bench",
+      "file": "experiments/elaipbench/passed_workflow_3.yaml",
+      "lean4agent_label": "passed",
+      "verdict": "fail",
+      "verdict_spec_rules": "fail",
+      "counts": {
+        "FC001": 1
+      },
+      "findings": [
+        {
+          "rule_id": "FC001",
+          "severity": "error",
+          "node_id": "workflow[5].for_each",
+          "message": "for_each 'in: question_keywords.keywords' is looked up as one flat key, not a dotted path (control.py:167-169), so the loop runs once over the literal string 'question_keywords.keywords'",
+          "hint": "first save the list to its own variable (e.g. a task with save_as), then loop over that",
+          "node_name": "for_each keyword in question_keywords.keywords",
+          "node_type": "for_each",
+          "line": 104,
+          "variable": "question_keywords.keywords"
+        }
+      ]
+    },
+    {
+      "id": "elaip/failed_workflow_1",
+      "benchmark": "ELAIP-Bench",
+      "file": "experiments/elaipbench/failed_workflow_1.yaml",
+      "lean4agent_label": "failed",
+      "verdict": "warn",
+      "verdict_spec_rules": "warn",
+      "counts": {
+        "FC004": 1
+      },
+      "findings": [
+        {
+          "rule_id": "FC004",
+          "severity": "warning",
+          "node_id": "workflow[3].task",
+          "message": "its instruction names 'question_analysis' in plain text, referring to earlier work, but this is a task, which has no conversation history and it receives no earlier step's output through {{...}}. Unless it reads that work back from files with a tool, it cannot see it",
+          "hint": "pass the earlier result explicitly, e.g. {{question_analysis}}",
+          "node_name": "keywords",
+          "node_type": "task",
+          "line": 80,
+          "variable": "question_analysis"
+        }
+      ]
+    },
+    {
+      "id": "elaip/failed_workflow_2",
+      "benchmark": "ELAIP-Bench",
+      "file": "experiments/elaipbench/failed_workflow_2.yaml",
+      "lean4agent_label": "failed",
+      "verdict": "fail",
+      "verdict_spec_rules": "fail",
+      "counts": {
+        "FC004": 1,
+        "FC001": 1,
+        "FC006": 1
+      },
+      "findings": [
+        {
+          "rule_id": "FC004",
+          "severity": "warning",
+          "node_id": "workflow[1].task",
+          "message": "its instruction names 'paper_outline' in plain text, referring to earlier work, but this is a task, which has no conversation history and it receives no earlier step's output through {{...}}. Unless it reads that work back from files with a tool, it cannot see it",
+          "hint": "pass the earlier result explicitly, e.g. {{paper_outline}}",
+          "node_name": "section_headings",
+          "node_type": "task",
+          "line": 40,
+          "variable": "paper_outline"
+        },
+        {
+          "rule_id": "FC001",
+          "severity": "error",
+          "node_id": "workflow[4].for_each",
+          "message": "for_each 'in: question_analysis.keywords' is looked up as one flat key, not a dotted path (control.py:167-169), so the loop runs once over the literal string 'question_analysis.keywords'",
+          "hint": "first save the list to its own variable (e.g. a task with save_as), then loop over that",
+          "node_name": "for_each keyword in question_analysis.keywords",
+          "node_type": "for_each",
+          "line": 95,
+          "variable": "question_analysis.keywords"
+        },
+        {
+          "rule_id": "FC006",
+          "severity": "warning",
+          "node_id": "workflow[4].for_each.steps[0].task",
+          "message": "this task runs inside `for_each keyword in question_analysis.keywords` (line 95) but has no save_as, and nothing reads prev_output after it, so its answer is discarded on every iteration",
+          "hint": "add save_as (a templated name such as 'notes_{{item}}' keeps one per iteration), or ignore this if the task only acts through tools",
+          "node_name": "search_keyword_in_paper",
+          "node_type": "task",
+          "line": 100,
+          "variable": null
+        }
+      ]
+    },
+    {
+      "id": "elaip/failed_workflow_3",
+      "benchmark": "ELAIP-Bench",
+      "file": "experiments/elaipbench/failed_workflow_3.yaml",
+      "lean4agent_label": "failed",
+      "verdict": "pass",
+      "verdict_spec_rules": "pass",
+      "counts": {},
+      "findings": []
+    }
+  ],
+  "agreement": [
+    {
+      "rules": "all (FC001-FC006)",
+      "flag": "errors",
+      "counts": {
+        "TP": 3,
+        "FN": 3,
+        "FP": 1,
+        "TN": 5
+      }
+    },
+    {
+      "rules": "all (FC001-FC006)",
+      "flag": "any",
+      "counts": {
+        "TP": 5,
+        "FN": 1,
+        "FP": 4,
+        "TN": 2
+      }
+    },
+    {
+      "rules": "spec (FC001-FC004)",
+      "flag": "errors",
+      "counts": {
+        "TP": 1,
+        "FN": 5,
+        "FP": 1,
+        "TN": 5
+      }
+    },
+    {
+      "rules": "spec (FC001-FC004)",
+      "flag": "any",
+      "counts": {
+        "TP": 5,
+        "FN": 1,
+        "FP": 4,
+        "TN": 2
+      }
+    }
+  ],
+  "lean4agent_problems": {
+    "workflows": {
+      "swe/failed_workflow_1": {
+        "source": "FormalAgentLib/StaticSemanticWorkflowExamples/SWE-Bench/failed_workflow_1.lean:41-46",
+        "lean_verdict": "infoSound = false (failed_workflow_1.lean:311)",
+        "extra_findings": [
+          {
+            "rule": "FC004",
+            "node": "implement_fix",
+            "note": "Right conclusion for a weak reason: implement_fix really is an isolated task that receives none of the exploration or reproduction results, but the phrase FC004 matched (\"Make sure your fix is general\") is about the fix it is writing itself."
+          }
+        ],
+        "items": [
+          {
+            "text": "ALL nodes are `step` type (fresh context each time, no conversation history)",
+            "classification": "caught",
+            "expect": [
+              {
+                "rule": "FC004",
+                "node": "verify_fix"
+              },
+              {
+                "rule": "FC004",
+                "node": "submit_patch"
+              }
+            ],
+            "reasoning": "The comment uses the old engine's naming; the YAML uses `task`, which is the stateless kind today (semantics \u00a71.1). FC004 flags the two tasks whose instructions refer to earlier work they are never given: verify_fix (\"Verify your fix works\") and submit_patch (\"Your fix has been verified\")."
+          },
+          {
+            "text": "NO `save_as` variables \u2014 nothing is passed between steps",
+            "classification": "caught",
+            "expect": [
+              {
+                "rule": "FC004",
+                "node": "verify_fix"
+              },
+              {
+                "rule": "FC004",
+                "node": "submit_patch"
+              }
+            ],
+            "reasoning": "No step reads a variable, so there is nothing undefined for FC001-FC003. The visible symptom is steps that refer to earlier work without receiving it, which FC004 reports for verify_fix and submit_patch."
+          },
+          {
+            "text": "NO retry loop \u2014 if fix fails, no way to go back",
+            "classification": "needs-annotations",
+            "reasoning": "A missing recovery path is a property of the goal (fix verified before submit), not of information flow. Lean4Agent checks it with sub-goal annotations; FlowCheck has no notion of goals."
+          },
+          {
+            "text": "Each step must re-explore the codebase from scratch",
+            "classification": "flowcheck-gap",
+            "reasoning": "FlowCheck has no way to know a step needs the exploration results unless its text refers to them. FC004 does fire on implement_fix, but only because of \"your fix\", which there means the fix the step is about to write, so it doesn't really detect the missing exploration context."
+          },
+          {
+            "text": "verify_fix has NO info about what implement_fix actually changed",
+            "classification": "caught",
+            "expect": [
+              {
+                "rule": "FC004",
+                "node": "verify_fix"
+              }
+            ],
+            "reasoning": "verify_fix is a task with no upstream input whose instruction says \"Verify your fix works correctly\"; FC004 flags exactly this."
+          }
+        ]
+      },
+      "swe/failed_workflow_2": {
+        "source": "FormalAgentLib/StaticSemanticWorkflowExamples/SWE-Bench/failed_workflow_2.lean:46-57",
+        "lean_verdict": "infoSound = false (failed_workflow_2.lean:478)",
+        "extra_findings": [
+          {
+            "rule": "FC005",
+            "node": "if repro_report contains could_not_reproduce",
+            "note": "Not in Lean4Agent's list: the condition uses `contains`, which AgentSPEX's condition grammar does not support, so it is always false and reproduction_retry never runs."
+          }
+        ],
+        "items": [
+          {
+            "text": "The terminal `create_and_submit_patch` step reads NOTHING upstream",
+            "classification": "caught",
+            "expect": [
+              {
+                "rule": "FC004",
+                "node": "create_and_submit_patch"
+              }
+            ],
+            "reasoning": "FC004 flags it: the task refers to \"your changes\" and \"the source files you modified\" but receives no earlier output. (It can partly recover them with `git diff` on disk, the tool side channel, which is why FC004 is a warning.)"
+          },
+          {
+            "text": "The `for_each` probe_edge_case body has NO save_as \u2014 per-edge-case findings evaporate",
+            "classification": "caught",
+            "expect": [
+              {
+                "rule": "FC006",
+                "node": "probe_edge_case"
+              }
+            ],
+            "reasoning": "Phase two: FC006 (discarded output) flags it. probe_edge_case is a task in the loop body with no save_as, and nothing reads prev_output after it, so each iteration's answer is lost. (Phase one listed this as a FlowCheck gap.)"
+          },
+          {
+            "text": "`reproduction_retry` overwrites repro_report in the then-branch but the else-branch writes nothing",
+            "classification": "needs-annotations",
+            "reasoning": "repro_report is defined on both paths (written before the `if`), so there is no undefined read; Lean4Agent itself notes both branches leave it non-empty. Whether the two states mean the same thing needs postconditions. Separately, FlowCheck finds that this `if` can never take the then-branch at all (FC005, see extra_findings)."
+          }
+        ]
+      },
+      "swe/failed_workflow_3": {
+        "source": "FormalAgentLib/StaticSemanticWorkflowExamples/SWE-Bench/failed_workflow_3.lean:60-72",
+        "lean_verdict": "hoareSound = false, infoSound = false (failed_workflow_3.lean:735-736)",
+        "extra_findings": [
+          {
+            "rule": "FC005",
+            "node": "switch (no variable)",
+            "note": "Not in Lean4Agent's list: `switch: on:` is parsed by YAML 1.1 as the boolean key True, so the switch has no `variable` and always runs the default branch; the four strategy-specific fix steps can never run."
+          },
+          {
+            "rule": "FC005",
+            "node": "if post_fix_verification contains 'REPRO_AFTER_FIX: fail'",
+            "note": "Not in Lean4Agent's list: `contains` is unsupported, so adjust_fix_once never runs."
+          },
+          {
+            "rule": "FC004",
+            "node": "orient_and_scan",
+            "note": "False positive: this is the first step, and \"your fix\" appears in its own to-do list (\"Verify your fix works by re-running your reproduction\"), not as a reference to earlier work."
+          }
+        ],
+        "items": [
+          {
+            "text": "`for_each` body step `inspect_candidate` has NO save_as \u2014 scouting results are lost",
+            "classification": "caught",
+            "expect": [
+              {
+                "rule": "FC006",
+                "node": "inspect_candidate"
+              }
+            ],
+            "reasoning": "Phase two: FC006 flags it, as for swe/failed_workflow_2's probe_edge_case. (Phase one listed this as a FlowCheck gap.)"
+          },
+          {
+            "text": "`adjust_fix_once` runs exactly once and flows straight into edge_case_plan WITHOUT a second verify step",
+            "classification": "needs-annotations",
+            "reasoning": "A missing verification step is a goal-coverage property, not information flow."
+          },
+          {
+            "text": "post_fix_verification is STALE after adjust_fix_once",
+            "classification": "needs-annotations",
+            "reasoning": "The variable is defined; that it no longer describes the code after the adjustment is a semantic fact about what the steps do, which needs postconditions."
+          },
+          {
+            "text": "All LLM nodes are `step` (fresh context each time) \u2014 no implicit retry via conversation history",
+            "classification": "caught",
+            "expect": [
+              {
+                "rule": "FC004",
+                "node": "candidate_file_list",
+                "var": "candidate_files_report"
+              },
+              {
+                "rule": "FC004",
+                "node": "create_and_submit_patch"
+              }
+            ],
+            "reasoning": "Old-engine naming; the YAML uses `task`. FC004 flags the isolated tasks that depend on earlier work: candidate_file_list says \"Source: candidate_files_report\" without templating it, and create_and_submit_patch refers to \"your changes\". Most other tasks here are given their inputs through {{...}}, so FC004 correctly stays quiet on them."
+          }
+        ]
+      },
+      "elaip/failed_workflow_1": {
+        "source": "FormalAgentLib/StaticSemanticWorkflowExamples/ELAIP-Bench/failed_workflow_1.lean:1-14, 40-46",
+        "lean_verdict": "infoSound = false (failed_workflow_1.lean:356)",
+        "extra_findings": [
+          {
+            "rule": "FC004",
+            "node": "keywords",
+            "note": "Not in Lean4Agent's list: the `keywords` task (a port of the old `discover` step) says \"Source: question_analysis\" but never templates it, so it is asked to extract keywords from an analysis it cannot see."
+          }
+        ],
+        "items": [
+          {
+            "text": "Evidence is NOT grounded: keyword_hits \u2192 opaque evidence_snippets buffer; no grounding/verification node",
+            "classification": "needs-annotations",
+            "reasoning": "Whether evidence is verbatim and verified is a property of step outputs (boundedEvidenceList / verbatimSubstring predicates), not of which variables exist."
+          },
+          {
+            "text": "Fragmented judgement: four independent evaluate_A..D over evidence_snippets",
+            "classification": "needs-annotations",
+            "reasoning": "A design property checked through goal coverage in Lean4Agent."
+          },
+          {
+            "text": "infoSound = FALSE: evaluate_A..D require evidence_snippets, which no semantic node produces",
+            "classification": "needs-annotations",
+            "reasoning": "At the variable level evidence_snippets is defined: a set_variable initialises it before the loop and the loop appends to it. Lean4Agent's information model doesn't count set_variable as a producer of an information atom. That distinction needs its annotations; FlowCheck correctly reports no undefined read here."
+          }
+        ]
+      },
+      "elaip/failed_workflow_2": {
+        "source": "FormalAgentLib/StaticSemanticWorkflowExamples/ELAIP-Bench/failed_workflow_2.lean:1-12, 38-41",
+        "lean_verdict": "infoSound = false (failed_workflow_2.lean:327)",
+        "extra_findings": [
+          {
+            "rule": "FC004",
+            "node": "section_headings",
+            "note": "Not in Lean4Agent's list: section_headings says \"Source: paper_outline\" and \"above\" but is not given the outline, so it can only invent the headings."
+          }
+        ],
+        "items": [
+          {
+            "text": "search_keyword_in_paper is BROKEN: save_as = None and it reads a `{{keyword}}` loop variable never bound by a producing node",
+            "classification": "caught",
+            "expect": [
+              {
+                "rule": "FC001",
+                "node": "for_each keyword in question_analysis.keywords",
+                "var": "question_analysis.keywords"
+              },
+              {
+                "rule": "FC006",
+                "node": "search_keyword_in_paper"
+              }
+            ],
+            "reasoning": "FlowCheck finds the step broken for a different, concrete reason. `keyword` *is* bound (it is the for_each variable), but the loop is `in: question_analysis.keywords`, which AgentSPEX looks up as one flat key (control.py:167-169). So the loop runs once with keyword = \"question_analysis.keywords\". The missing save_as (results dropped) is reported too, by FC006 (phase two)."
+          }
+        ]
+      },
+      "elaip/failed_workflow_3": {
+        "source": "FormalAgentLib/StaticSemanticWorkflowExamples/ELAIP-Bench/failed_workflow_3.lean:1-10, 37-41",
+        "lean_verdict": "infoSound = false (failed_workflow_3.lean:383)",
+        "stale": "The YAML was rewritten in Lean4Agent commit 17b2099 after the IR and this Lean file were written (see the cross-check, category IR-stale-vs-YAML). The documented problem names steps and variables (recheck_summary, option_judgment) that no longer exist in the YAML.",
+        "items": [
+          {
+            "text": "NO consolidated verdict-validated option_judgment; finalize blocks on the missing option_judgment atom",
+            "classification": "needs-annotations",
+            "reasoning": "A validated, consolidated verdict is an output-quality property. In the current YAML the finaliser reads combined_judgment, which is written inside the recheck loop. Phase one warned (FC002) that the loop might run zero times; phase two's path analysis proves it always runs (recheck_count is set to 0 just before `while recheck_count < 3`), so FlowCheck now correctly reports nothing here."
+          }
+        ]
+      }
+    },
+    "totals": {
+      "caught": 8,
+      "needs-annotations": 8,
+      "flowcheck-gap": 1
+    },
+    "passed_findings": [
+      {
+        "workflow": "swe/passed_workflow_3",
+        "rule": "FC002",
+        "node": "create_patch",
+        "var": "fix_description",
+        "verdict": "false-positive",
+        "reasoning": "fix_description is only written inside `while fix_attempt < max_fix_attempts`. The loop always runs at least once, because fix_attempt is set to 0 just before it and max_fix_attempts is 3; the Lean4Agent IR records loop_executes_at_least_once: true. Phase two's path analysis proves the loop runs only when it may use the parameter's value: `flowcheck --assume-parameters` removes this warning. By default parameters are unknown inputs (benchmark runners overwrite them), and max_fix_attempts: 0 would really skip the loop, so the default keeps the warning."
+      },
+      {
+        "workflow": "elaip/passed_workflow_3",
+        "rule": "FC001",
+        "node": "for_each keyword in question_keywords.keywords",
+        "var": "question_keywords.keywords",
+        "verdict": "true-positive",
+        "reasoning": "A real bug that Lean4Agent passes. AgentSPEX looks up for_each `in` as one flat key (control.py:167-169), so `in: question_keywords.keywords` iterates once over the literal string \"question_keywords.keywords\", and search_paper_for_keyword searches for that string instead of the extracted keywords. Lean4Agent's IR builder records only the branch_path \"for_each:keyword\" and never models `in`, so it can't see this."
+      },
+      {
+        "workflow": "swe/passed_workflow_2",
+        "rule": "FC004",
+        "node": "present_problem",
+        "verdict": "false-positive",
+        "reasoning": "present_problem is the first step; \"your fix\" appears in the to-do list it gives the model (\"Verify your fix works by running your script again\"), which describes work the step itself will do. FC004 can't tell a forward reference from a backward one."
+      },
+      {
+        "workflow": "elaip/passed_workflow_1",
+        "rule": "FC004",
+        "node": "search_keywords",
+        "var": "question_analysis",
+        "verdict": "true-positive",
+        "reasoning": "A real problem Lean4Agent passes. search_keywords is a task (no history) whose instruction is \"Source: question_analysis ... Extract the keywords field from the question analysis JSON\", but question_analysis is never passed with {{...}}, so the model gets no analysis to extract from. This is the same pattern as the `keywords` task in elaip/failed_workflow_1."
+      },
+      {
+        "workflow": "swe/passed_workflow_3",
+        "rule": "FC006",
+        "node": "revert_changes",
+        "verdict": "false-positive",
+        "reasoning": "revert_changes is a task in the fix loop with no save_as, but its job is a side effect: it reverts the working tree with tools before the next attempt. Its answer isn't needed, which is the case FC006's hint tells the user to ignore."
+      }
+    ]
+  },
+  "mutations": {
+    "by_type": {
+      "delete-producer": {
+        "mutants": 18,
+        "detected": 18,
+        "recall": 1.0
+      },
+      "rename-read": {
+        "mutants": 101,
+        "detected": 101,
+        "recall": 1.0
+      },
+      "remove-branch-write": {
+        "mutants": 0,
+        "detected": 0,
+        "recall": null
+      },
+      "move-reader-before-writer": {
+        "mutants": 13,
+        "detected": 13,
+        "recall": 1.0
+      },
+      "parallel-no-export": {
+        "mutants": 18,
+        "detected": 18,
+        "recall": 1.0
+      },
+      "step-to-task": {
+        "mutants": 12,
+        "detected": 7,
+        "recall": 0.583
+      },
+      "drop-loop-save": {
+        "mutants": 10,
+        "detected": 10,
+        "recall": 1.0
+      }
+    },
+    "per_workflow": {
+      "swe/passed_workflow_1": {
+        "rename-read": 2,
+        "step-to-task": 4
+      },
+      "swe/passed_workflow_2": {
+        "rename-read": 2,
+        "step-to-task": 8
+      },
+      "swe/passed_workflow_3": {
+        "delete-producer": 6,
+        "rename-read": 19,
+        "move-reader-before-writer": 2,
+        "parallel-no-export": 6,
+        "drop-loop-save": 5
+      },
+      "elaip/passed_workflow_1": {
+        "delete-producer": 5,
+        "rename-read": 30,
+        "move-reader-before-writer": 5,
+        "parallel-no-export": 5,
+        "drop-loop-save": 2
+      },
+      "elaip/passed_workflow_2": {
+        "delete-producer": 3,
+        "rename-read": 21,
+        "move-reader-before-writer": 2,
+        "parallel-no-export": 3,
+        "drop-loop-save": 1
+      },
+      "elaip/passed_workflow_3": {
+        "delete-producer": 4,
+        "rename-read": 27,
+        "move-reader-before-writer": 4,
+        "parallel-no-export": 4,
+        "drop-loop-save": 2
+      }
+    },
+    "misses": [
+      {
+        "workflow": "swe/passed_workflow_1",
+        "kind": "step-to-task",
+        "expected": "FC004",
+        "description": "turn step 'reproduce_issue' (history is its only source of earlier work) into a task"
+      },
+      {
+        "workflow": "swe/passed_workflow_1",
+        "kind": "step-to-task",
+        "expected": "FC004",
+        "description": "turn step 'fix_issue' (history is its only source of earlier work) into a task"
+      },
+      {
+        "workflow": "swe/passed_workflow_2",
+        "kind": "step-to-task",
+        "expected": "FC004",
+        "description": "turn step 'explore_codebase' (history is its only source of earlier work) into a task"
+      },
+      {
+        "workflow": "swe/passed_workflow_2",
+        "kind": "step-to-task",
+        "expected": "FC004",
+        "description": "turn step 'reproduce_issue' (history is its only source of earlier work) into a task"
+      },
+      {
+        "workflow": "swe/passed_workflow_2",
+        "kind": "step-to-task",
+        "expected": "FC004",
+        "description": "turn step 'identify_root_cause' (history is its only source of earlier work) into a task"
+      }
+    ],
+    "originals": {
+      "workflows": 6,
+      "with_any_finding": 4,
+      "with_errors": 1
+    }
+  },
+  "agentspex": {
+    "files": [
+      {
+        "file": "AgentSPEX/workflows/checkpoint_resume_smoke.yaml",
+        "findings": [
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[0]",
+            "message": "step type 'save' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "save:write_marker",
+            "node_type": "unsupported",
+            "line": 12,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'save' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). Whatever file it was meant to write is never written. This checkpoint/resume test workflow uses save steps to write marker files; under the current engine those markers are never written."
+          },
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[2]",
+            "message": "step type 'save' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "save:write_done",
+            "node_type": "unsupported",
+            "line": 28,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'save' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). Whatever file it was meant to write is never written. This checkpoint/resume test workflow uses save steps to write marker files; under the current engine those markers are never written."
+          }
+        ]
+      },
+      {
+        "file": "AgentSPEX/workflows/checkpoint_resume_stateful.yaml",
+        "findings": [
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[4]",
+            "message": "step type 'save' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "save:write_done",
+            "node_type": "unsupported",
+            "line": 47,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'save' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). Whatever file it was meant to write is never written. This checkpoint/resume test workflow uses save steps to write marker files; under the current engine those markers are never written."
+          }
+        ]
+      },
+      {
+        "file": "AgentSPEX/workflows/deep_research.yaml",
+        "findings": [
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[6]",
+            "message": "step type 'synthesize' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "synthesize:comprehensive_report",
+            "node_type": "unsupported",
+            "line": 47,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'synthesize' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). Its output_file (the report it was meant to write) is never produced."
+          }
+        ]
+      },
+      {
+        "file": "AgentSPEX/workflows/deep_research_with_module/deep_research_main.yaml",
+        "findings": []
+      },
+      {
+        "file": "AgentSPEX/workflows/deep_research_with_module/modules/extract_content_learnings.yaml",
+        "findings": []
+      },
+      {
+        "file": "AgentSPEX/workflows/deep_research_with_module/modules/extraction.yaml",
+        "findings": []
+      },
+      {
+        "file": "AgentSPEX/workflows/deep_research_with_module/modules/process_serp_query.yaml",
+        "findings": []
+      },
+      {
+        "file": "AgentSPEX/workflows/deep_research_with_module/modules/process_user_query.yaml",
+        "findings": []
+      },
+      {
+        "file": "AgentSPEX/workflows/deep_research_with_module/modules/web_search.yaml",
+        "findings": []
+      },
+      {
+        "file": "AgentSPEX/workflows/discover_arxiv_research.yaml",
+        "findings": [
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[3]",
+            "message": "step type 'discover' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "discover:paper_paths",
+            "node_type": "unsupported",
+            "line": 34,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'discover' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). Its list variable is never created, which breaks the for_each that consumes it (the FC001 finding that follows)."
+          },
+          {
+            "rule_id": "FC001",
+            "severity": "error",
+            "node_id": "workflow[4].for_each",
+            "message": "no step before this loop writes 'paper_paths', so for_each runs once over the literal string 'paper_paths' (control.py:167-169)",
+            "hint": "did you mean 'paper_path'?",
+            "node_name": "for_each paper_path in paper_paths",
+            "node_type": "for_each",
+            "line": 41,
+            "variable": "paper_paths",
+            "review": "real",
+            "review_reasoning": "Real issue, a consequence of the skipped discover step above: nothing defines 'paper_paths', so AgentSPEX's for_each falls back to [\"paper_paths\"] (control.py:167-169) and runs the body once with the variable name as the item. (In this file the loop also has limit: \"{{max_papers}}\", which is not templated, so slicing raises TypeError before the body runs at all; that is the FC005 finding on the same node.)"
+          },
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[4].for_each",
+            "message": "for_each limit '{{max_papers}}' is not an integer: AgentSPEX slices the list with it and raises TypeError, so the loop body never runs (control.py:175-176). It is not template-expanded, so '{{...}}' stays a string.",
+            "hint": "use an integer literal, e.g. 'limit: 5'",
+            "node_name": "for_each paper_path in paper_paths",
+            "node_type": "for_each",
+            "line": 41,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue, added in phase two. limit: \"{{max_papers}}\" is not template-expanded (control.py:157-161), so AgentSPEX evaluates iteration_list[:\"{{max_papers}}\"], which raises TypeError (control.py:175-176), and the whole loop step fails. Phase one listed this as a missed issue."
+          },
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[5]",
+            "message": "step type 'synthesize' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "synthesize:comprehensive_research_synthesis",
+            "node_type": "unsupported",
+            "line": 50,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'synthesize' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). Its output_file (the report it was meant to write) is never produced."
+          },
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[6]",
+            "message": "step type 'save' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "save:paper_references",
+            "node_type": "unsupported",
+            "line": 56,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'save' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). Whatever file it was meant to write is never written."
+          },
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[7]",
+            "message": "step type 'evaluate' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "evaluate:research_quality_score",
+            "node_type": "unsupported",
+            "line": 62,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'evaluate' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). The quality score is never produced."
+          }
+        ]
+      },
+      {
+        "file": "AgentSPEX/workflows/interactive_deep_research_v3.yaml",
+        "findings": [
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[1]",
+            "message": "step type 'discover' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "discover:feedback_questions",
+            "node_type": "unsupported",
+            "line": 33,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'discover' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). Its list variable is never created, which breaks the for_each that consumes it (the FC001 finding that follows)."
+          },
+          {
+            "rule_id": "FC001",
+            "severity": "error",
+            "node_id": "workflow[3].for_each",
+            "message": "no step before this loop writes 'feedback_questions', so for_each runs once over the literal string 'feedback_questions' (control.py:167-169)",
+            "hint": "did you mean 'feedback_questions_json'?",
+            "node_name": "for_each question in feedback_questions",
+            "node_type": "for_each",
+            "line": 45,
+            "variable": "feedback_questions",
+            "review": "real",
+            "review_reasoning": "Real issue, a consequence of the skipped discover step above: nothing defines 'feedback_questions', so AgentSPEX's for_each falls back to [\"feedback_questions\"] (control.py:167-169) and runs the body once with the variable name as the item."
+          },
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[7].while.steps[1].for_each.steps[1]",
+            "message": "step type 'discover' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "discover:serp_queries",
+            "node_type": "unsupported",
+            "line": 141,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'discover' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). Its list variable is never created, which breaks the for_each that consumes it (the FC001 finding that follows)."
+          },
+          {
+            "rule_id": "FC001",
+            "severity": "error",
+            "node_id": "workflow[7].while.steps[1].for_each.steps[3].for_each",
+            "message": "no step before this loop writes 'serp_queries', so for_each runs once over the literal string 'serp_queries' (control.py:167-169)",
+            "hint": "did you mean 'serp_queries_json'?",
+            "node_name": "for_each serp_entry in serp_queries",
+            "node_type": "for_each",
+            "line": 153,
+            "variable": "serp_queries",
+            "review": "real",
+            "review_reasoning": "Real issue, a consequence of the skipped discover step above: nothing defines 'serp_queries', so AgentSPEX's for_each falls back to [\"serp_queries\"] (control.py:167-169) and runs the body once with the variable name as the item."
+          },
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[7].while.steps[1].for_each.steps[3].for_each.steps[3]",
+            "message": "step type 'discover' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "discover:downloaded_content_path",
+            "node_type": "unsupported",
+            "line": 185,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'discover' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). Its list variable is never created, which breaks the for_each that consumes it (the FC001 finding that follows)."
+          },
+          {
+            "rule_id": "FC001",
+            "severity": "error",
+            "node_id": "workflow[7].while.steps[1].for_each.steps[3].for_each.steps[6].for_each",
+            "message": "no step before this loop writes 'downloaded_content_path', so for_each runs once over the literal string 'downloaded_content_path' (control.py:167-169)",
+            "hint": "produce 'downloaded_content_path' earlier with save_as, or declare it under parameters:",
+            "node_name": "for_each path in downloaded_content_path",
+            "node_type": "for_each",
+            "line": 231,
+            "variable": "downloaded_content_path",
+            "review": "real",
+            "review_reasoning": "Real issue, a consequence of the skipped discover step above: nothing defines 'downloaded_content_path', so AgentSPEX's for_each falls back to [\"downloaded_content_path\"] (control.py:167-169) and runs the body once with the variable name as the item."
+          },
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[7].while.steps[1].for_each.steps[3].for_each.steps[8]",
+            "message": "step type 'discover' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "discover:current_followup",
+            "node_type": "unsupported",
+            "line": 280,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'discover' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). Its list variable is never created, which breaks the for_each that consumes it (the FC001 finding that follows)."
+          },
+          {
+            "rule_id": "FC001",
+            "severity": "error",
+            "node_id": "workflow[7].while.steps[1].for_each.steps[3].for_each.steps[9].step",
+            "message": "its instruction uses {{current_followup}} but no step before it writes 'current_followup' and it is not a parameter or built-in; AgentSPEX sends the placeholder to the LLM as literal text (templates.py:19-20)",
+            "hint": "produce 'current_followup' earlier with save_as, or declare it under parameters:",
+            "node_name": "format_next_query",
+            "node_type": "step",
+            "line": 287,
+            "variable": "current_followup",
+            "review": "real",
+            "review_reasoning": "Real issue: current_followup was meant to come from the skipped discover step, so {{current_followup}} reaches the LLM as literal text."
+          },
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[8]",
+            "message": "step type 'synthesize' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "synthesize:final_deep_research_report",
+            "node_type": "unsupported",
+            "line": 337,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'synthesize' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). Its output_file (the report it was meant to write) is never produced."
+          }
+        ]
+      },
+      {
+        "file": "AgentSPEX/workflows/iterative_deep_research.yaml",
+        "findings": [
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[2].while.steps[1]",
+            "message": "step type 'discover' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "discover:iteration_queries",
+            "node_type": "unsupported",
+            "line": 70,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'discover' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). Its list variable is never created, which breaks the for_each that consumes it (the FC001 finding that follows)."
+          },
+          {
+            "rule_id": "FC001",
+            "severity": "error",
+            "node_id": "workflow[2].while.steps[2].for_each",
+            "message": "no step before this loop writes 'iteration_queries', so for_each runs once over the literal string 'iteration_queries' (control.py:167-169)",
+            "hint": "produce 'iteration_queries' earlier with save_as, or declare it under parameters:",
+            "node_name": "for_each query in iteration_queries",
+            "node_type": "for_each",
+            "line": 77,
+            "variable": "iteration_queries",
+            "review": "real",
+            "review_reasoning": "Real issue, a consequence of the skipped discover step above: nothing defines 'iteration_queries', so AgentSPEX's for_each falls back to [\"iteration_queries\"] (control.py:167-169) and runs the body once with the variable name as the item."
+          },
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[3]",
+            "message": "step type 'synthesize' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "synthesize:iterative_research_synthesis",
+            "node_type": "unsupported",
+            "line": 119,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'synthesize' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). Its output_file (the report it was meant to write) is never produced."
+          }
+        ]
+      },
+      {
+        "file": "AgentSPEX/workflows/modules/multi_step_dummy.yaml",
+        "findings": [
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[0]",
+            "message": "step type 'save' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "save:step1_marker",
+            "node_type": "unsupported",
+            "line": 9,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'save' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). Whatever file it was meant to write is never written. This checkpoint/resume test workflow uses save steps to write marker files; under the current engine those markers are never written."
+          },
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[3]",
+            "message": "step type 'save' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "save:step4_marker",
+            "node_type": "unsupported",
+            "line": 35,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'save' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). Whatever file it was meant to write is never written. This checkpoint/resume test workflow uses save steps to write marker files; under the current engine those markers are never written."
+          }
+        ]
+      },
+      {
+        "file": "AgentSPEX/workflows/quickstart.yaml",
+        "findings": [
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[1]",
+            "message": "step type 'synthesize' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "synthesize:summary",
+            "node_type": "unsupported",
+            "line": 17,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'synthesize' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). Its output_file (the report it was meant to write) is never produced."
+          }
+        ]
+      },
+      {
+        "file": "AgentSPEX/workflows/slack_templates/default.yaml",
+        "findings": []
+      },
+      {
+        "file": "AgentSPEX/workflows/test_memory_system.yaml",
+        "findings": [
+          {
+            "rule_id": "FC005",
+            "severity": "error",
+            "node_id": "workflow[5]",
+            "message": "step type 'synthesize' is not supported by the current AgentSPEX interpreter; it is silently skipped and writes nothing (interpreter.py:191-206, 360-362)",
+            "hint": "rewrite it as a supported step (e.g. 'task' with save_as)",
+            "node_name": "synthesize:memory_test_synthesis",
+            "node_type": "unsupported",
+            "line": 73,
+            "variable": null,
+            "review": "real",
+            "review_reasoning": "Real issue. The current AgentSPEX interpreter has no handler for 'synthesize' (it is not in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step is logged as unknown and skipped (interpreter.py:360-362). Its output_file (the report it was meant to write) is never produced."
+          }
+        ]
+      }
+    ],
+    "totals": {
+      "real": 26
+    },
+    "by_rule": {
+      "FC001 real": 6,
+      "FC005 real": 20
+    },
+    "missed_issues": [],
+    "no_findings_review": "deep_research_with_module/ (main + 5 modules) and slack_templates/default.yaml have no findings. Reading them: every {{...}} read is a declared parameter, a loop variable, or a save_as written earlier, module-form parallel blocks set max_workers, and modules return values through `return:`. Their remaining risks (JSON shape of LLM outputs, parameters passed as strings) are field-level and out of scope for phase one."
+  },
+  "path_analysis": {
+    "modes": [
+      "phase one (path-insensitive)",
+      "phase two (default)",
+      "phase two, --assume-parameters"
+    ],
+    "rows": [
+      {
+        "workflow": "swe/passed_workflow_3",
+        "group": "passed",
+        "fc002": {
+          "phase one (path-insensitive)": 1,
+          "phase two (default)": 1,
+          "phase two, --assume-parameters": 0
+        },
+        "facts": {
+          "default": [],
+          "assume_parameters": [
+            "`while fix_attempt < max_fix_attempts` always runs at least once (line 185)"
+          ]
+        }
+      },
+      {
+        "workflow": "elaip/passed_workflow_2",
+        "group": "passed",
+        "fc002": {
+          "phase one (path-insensitive)": 0,
+          "phase two (default)": 0,
+          "phase two, --assume-parameters": 0
+        },
+        "facts": {
+          "default": [],
+          "assume_parameters": [
+            "`question_type == 'MA-MCQ'` is always false (line 187)"
+          ]
+        }
+      },
+      {
+        "workflow": "elaip/failed_workflow_1",
+        "group": "failed",
+        "fc002": {
+          "phase one (path-insensitive)": 1,
+          "phase two (default)": 0,
+          "phase two, --assume-parameters": 0
+        },
+        "facts": {
+          "default": [
+            "`while recheck_count < 3` always runs at least once (line 183)"
+          ],
+          "assume_parameters": [
+            "`while recheck_count < 3` always runs at least once (line 183)"
+          ]
+        }
+      },
+      {
+        "workflow": "elaip/failed_workflow_2",
+        "group": "failed",
+        "fc002": {
+          "phase one (path-insensitive)": 0,
+          "phase two (default)": 0,
+          "phase two, --assume-parameters": 0
+        },
+        "facts": {
+          "default": [],
+          "assume_parameters": [
+            "`question_type == 'MA-MCQ'` is always false (line 196)"
+          ]
+        }
+      },
+      {
+        "workflow": "elaip/failed_workflow_3",
+        "group": "failed",
+        "fc002": {
+          "phase one (path-insensitive)": 1,
+          "phase two (default)": 0,
+          "phase two, --assume-parameters": 0
+        },
+        "facts": {
+          "default": [
+            "`while recheck_count < 3` always runs at least once (line 195)"
+          ],
+          "assume_parameters": [
+            "`while recheck_count < 3` always runs at least once (line 195)"
+          ]
+        }
+      },
+      {
+        "workflow": "deep_research_with_module/deep_research_main.yaml",
+        "group": "agentspex",
+        "fc002": {
+          "phase one (path-insensitive)": 0,
+          "phase two (default)": 0,
+          "phase two, --assume-parameters": 0
+        },
+        "facts": {
+          "default": [],
+          "assume_parameters": [
+            "`while current_depth <= max_depth` always runs at least once (line 102)"
+          ]
+        }
+      },
+      {
+        "workflow": "interactive_deep_research_v3.yaml",
+        "group": "agentspex",
+        "fc002": {
+          "phase one (path-insensitive)": 0,
+          "phase two (default)": 0,
+          "phase two, --assume-parameters": 0
+        },
+        "facts": {
+          "default": [],
+          "assume_parameters": [
+            "`while current_depth < max_depth` always runs at least once (line 105)"
+          ]
+        }
+      },
+      {
+        "workflow": "iterative_deep_research.yaml",
+        "group": "agentspex",
+        "fc002": {
+          "phase one (path-insensitive)": 0,
+          "phase two (default)": 0,
+          "phase two, --assume-parameters": 0
+        },
+        "facts": {
+          "default": [],
+          "assume_parameters": [
+            "`while current_depth < max_depth` always runs at least once (line 38)"
+          ]
+        }
+      }
+    ],
+    "totals": {
+      "phase one (path-insensitive)": 3,
+      "phase two (default)": 1,
+      "phase two, --assume-parameters": 0
+    }
+  },
+  "crosscheck": {
+    "total": 103,
+    "by_category": {
+      "IR-type-label": 1,
+      "IR-conceptual-read": 5,
+      "IR-abstraction": 14,
+      "IR-stale-vs-YAML": 41,
+      "IR-runtime-ignores": 3,
+      "IR-conceptual-write": 2,
+      "IR-linearised-edges": 35,
+      "IR-instruction-only-reads": 2
+    },
+    "by_workflow": {
+      "elaip/failed_workflow_1": {
+        "IR-instruction-only-reads": 1,
+        "IR-linearised-edges": 6
+      },
+      "elaip/failed_workflow_2": {
+        "IR-linearised-edges": 6
+      },
+      "elaip/failed_workflow_3": {
+        "IR-stale-vs-YAML": 36,
+        "IR-linearised-edges": 3
+      },
+      "elaip/passed_workflow_1": {
+        "IR-linearised-edges": 8
+      },
+      "elaip/passed_workflow_2": {
+        "IR-linearised-edges": 4
+      },
+      "elaip/passed_workflow_3": {
+        "IR-instruction-only-reads": 1,
+        "IR-linearised-edges": 8
+      },
+      "swe/failed_workflow_2": {
+        "IR-stale-vs-YAML": 5,
+        "IR-runtime-ignores": 1,
+        "IR-abstraction": 2,
+        "IR-conceptual-write": 1
+      },
+      "swe/failed_workflow_3": {
+        "IR-conceptual-read": 4,
+        "IR-runtime-ignores": 2,
+        "IR-conceptual-write": 1
+      },
+      "swe/passed_workflow_2": {
+        "IR-type-label": 1,
+        "IR-conceptual-read": 1
+      },
+      "swe/passed_workflow_3": {
+        "IR-abstraction": 12
+      }
+    },
+    "categories": {
+      "IR-linearised-edges": "The ELAIP IR builder links each flattened node to the next one only (experiments/elaip_LeanEvolve/build_layer2_ir.py:394-399), so it has no loop-back, loop-skip or branch edges, and it chains the last node of one branch to the first node of the next. FlowCheck models the real control flow.",
+      "IR-instruction-only-reads": "The ELAIP IR builder takes reads from `instruction` only and records none for set_variable (build_layer2_ir.py:243, 292). AgentSPEX template-expands set_variable `value` (variables.py:92), so FlowCheck counts those reads.",
+      "IR-stale-vs-YAML": "The YAML was changed after the IR was generated (ELAIP failed_workflow_3: rewritten in Lean4Agent commit 17b2099; SWE failed_workflow_2: the old `discover` step was ported to a task named `edge_case_list`, see the comment at failed_workflow_2.yaml:229). The IR describes the older workflow.",
+      "IR-abstraction": "The SWE IR is a hand/LLM-authored abstraction: it omits scaffolding steps (set_variable, increment), merges or drops some LLM steps and an inner `if`, models for_each as whileLoop, and leaves out some templated reads. FlowCheck lists every step and every `{{...}}` the runtime expands.",
+      "IR-conceptual-read": "The IR lists a read that the YAML never template-expands: the variable is only named in prose (e.g. 'Source: candidate_files_report', 'the PR description', a path mentioned in text). At runtime the value is not substituted, so FlowCheck has no read. (Several of these are exactly what FC004 is meant to flag.)",
+      "IR-conceptual-write": "The IR lists a write, but the YAML step has no save_as, so nothing is written at runtime.",
+      "IR-runtime-ignores": "The IR lists the read a broken construct was meant to perform, but AgentSPEX never performs it: the condition uses the unsupported `contains` operator (always false, conditions.py:142-206), or the switch has no `variable` key because YAML parsed `on:` as a boolean (control.py:405-417). FlowCheck reports these as FC005 instead.",
+      "IR-type-label": "The IR labels the step with a different step type than the YAML uses."
+    }
+  }
+}

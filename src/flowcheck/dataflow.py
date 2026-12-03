@@ -26,9 +26,12 @@ from __future__ import annotations
 
 import re
 from collections import deque
-from typing import Dict, FrozenSet, Iterable, List, Optional, Protocol, Set
+from typing import TYPE_CHECKING, Dict, FrozenSet, Iterable, List, Optional, Protocol, Set
 
 from .ir import Edge, EdgeKind, Workflow
+
+if TYPE_CHECKING:
+    from .paths import PathFacts
 
 PATTERN_PREFIX = "\x00re:"
 State = Optional[FrozenSet[str]]  # None means TOP (only in the must analysis)
@@ -45,12 +48,19 @@ def _node_defs(wf: Workflow, nid: int, with_patterns: bool) -> Set[str]:
 
 
 def solve(wf: Workflow, mode: str, discard: bool = True,
-          base: Iterable[str] = ()) -> Dict[int, State]:
+          base: Iterable[str] = (), facts: Optional["PathFacts"] = None
+          ) -> Dict[int, State]:
     """Return the IN state of every node.
 
     ``mode`` is ``"may"`` (union) or ``"must"`` (intersection).
+
+    ``facts`` (must mode only) removes paths the runtime never takes: dead
+    ``if``/``switch`` edges are left out of the meet, and the exit edge of a
+    ``while`` that always runs at least once carries only the states that
+    arrive through its loop-back edges (after one or more iterations).
     """
     must = mode == "must"
+    use_facts = must and facts is not None and bool(facts)
     base_set = frozenset(base)
     defs = {n: frozenset(_node_defs(wf, n, with_patterns=not must)) for n in wf.nodes}
     ins: Dict[int, State] = {}
@@ -71,6 +81,23 @@ def solve(wf: Workflow, mode: str, discard: bool = True,
             return None
         return in_state | defs[n]
 
+    def edge_out(e: Edge) -> State:
+        """The state flowing along ``e`` (only differs from OUT(src) under facts)."""
+        if (use_facts and facts is not None and e.src in facts.loops_run
+                and e.kind == EdgeKind.BRANCH_FALSE):
+            # The loop always runs at least once, so it exits only after an
+            # iteration: meet over the states arriving by loop-back edges.
+            backs = [outs[b.src] for b in wf.pred_edges(e.src)
+                     if b.kind == EdgeKind.LOOP_BACK]
+            known_b = [p for p in backs if p is not None]
+            if not known_b:
+                return None
+            acc_b = set(known_b[0])
+            for p in known_b[1:]:
+                acc_b &= p
+            return frozenset(acc_b) | defs[e.src]
+        return outs[e.src]
+
     order = sorted(wf.nodes)
     changed = True
     while changed:
@@ -79,10 +106,24 @@ def solve(wf: Workflow, mode: str, discard: bool = True,
             if n == wf.entry:
                 new_in: State = base_set
             else:
-                preds = [outs[e.src] for e in wf.pred_edges(n)]
+                pred_edges = wf.pred_edges(n)
+                if use_facts and facts is not None:
+                    live = [e for e in pred_edges if not facts.is_dead(e.src, e.dst, e.kind)]
+                    if pred_edges and not live:
+                        # Only reachable through edges never taken: dead code,
+                        # where nothing should be reported.
+                        pred_edges = []
+                        dead_code = True
+                    else:
+                        pred_edges, dead_code = live, False
+                else:
+                    dead_code = False
+                preds = [edge_out(e) for e in pred_edges]
                 if must:
                     known = [p for p in preds if p is not None]
-                    if not preds:
+                    if dead_code:
+                        new_in = None
+                    elif not preds:
                         new_in = frozenset()  # unreachable node: nothing defined
                     elif not known:
                         new_in = None

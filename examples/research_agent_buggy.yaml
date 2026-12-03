@@ -1,0 +1,51 @@
+# A small research agent with six common workflow bugs. Run:
+#   flowcheck examples/research_agent_buggy.yaml
+name: research_agent
+goal: Answer a question from a set of papers.
+parameters:
+  question: "What limits context length in transformers?"
+  papers: ["attention.pdf", "longformer.pdf", "flash.pdf"]
+
+workflow:
+  - task:
+      name: plan
+      instruction: |
+        Plan how to answer: {{question}}
+      save_as: research_plan
+
+  # Bug 1 (FC006): each paper's notes are thrown away, since there is no save_as.
+  - for_each:
+      variable: paper
+      in: papers
+      limit: "{{max_papers}}"          # Bug 2 (FC005): limit is not templated -> TypeError
+      steps:
+        - task:
+            name: read_paper
+            instruction: |
+              Read {{paper}} following {{research_plan}} and take notes.
+
+  # Bug 3 (FC004): a task has no history, and "the notes above" were never passed in.
+  - task:
+      name: synthesise
+      instruction: |
+        Using the notes above, answer {{question}}.
+      save_as: draft_answer
+
+  # Bug 4 (FC005): `contains` is not in AgentSPEX's condition grammar -> always false.
+  - if:
+      condition: "draft_answer contains 'unsure'"
+      then:
+        - task:
+            name: dig_deeper
+            instruction: "Find more evidence for {{question}}."
+            save_as: extra_evidence
+
+  # Bug 5 (FC001): {{ draft_answer }} has spaces, so it is never substituted.
+  # Bug 6 (FC002): extra_evidence is only written when the if takes 'then'.
+  - task:
+      name: final_answer
+      instruction: |
+        Draft: {{ draft_answer }}
+        Extra evidence: {{extra_evidence}}
+        Write the final answer.
+      save_as: answer

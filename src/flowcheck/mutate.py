@@ -25,6 +25,10 @@ Mutation types:
   ``step`` in its history and receives no earlier output through
   ``{{...}}``, so history is its only source of earlier work. Whether FC004
   then fires depends on its phrase heuristic, which is what this measures.
+- ``drop-loop-save`` (FC006): remove ``save_as`` from a ``task`` inside a
+  ``for_each``/``while`` body, in a workflow where nothing reads
+  ``prev_output`` (no ``{{prev_output}}`` and no ``set_variable`` without a
+  ``value``), so the task's answer is certainly discarded.
 """
 
 from __future__ import annotations
@@ -260,6 +264,29 @@ def _step_to_task(an: Analysis, data: dict) -> Iterator[Mutant]:
                      "into a task", m)
 
 
+def _drop_loop_save(an: Analysis, data: dict) -> Iterator[Mutant]:
+    wf = an.wf
+    if any(r.name == "prev_output" for n in wf.nodes.values() for r in n.reads) or any(
+            n.type == "set_variable" and not n.extra.get("has_value", True)
+            for n in wf.nodes.values()):
+        return
+    for n in wf.nodes.values():
+        if n.type != "task" or not n.writes:
+            continue
+        chain = wf.scope_chain(n.scope)
+        if any(wf.scopes[s].discards_writes for s in chain):
+            continue
+        if not any(wf.scopes[s].kind == "loop_body" for s in chain):
+            continue
+        m = copy.deepcopy(data)
+        body = _body(m, n)
+        if body is None or "save_as" not in body:
+            continue
+        del body["save_as"]
+        yield Mutant("drop-loop-save", "FC006", None, n.name,
+                     f"remove save_as from task '{n.name}' inside a loop", m)
+
+
 GENERATORS = {
     "delete-producer": _delete_producer,
     "rename-read": _rename_read,
@@ -267,6 +294,7 @@ GENERATORS = {
     "move-reader-before-writer": _move_reader,
     "parallel-no-export": _parallel_no_export,
     "step-to-task": _step_to_task,
+    "drop-loop-save": _drop_loop_save,
 }
 
 

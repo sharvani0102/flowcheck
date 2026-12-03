@@ -13,6 +13,7 @@ from ..dataflow import (FeasibilityOracle, NullOracle, reachable_from, solve, st
 from ..findings import Finding
 from ..ir import Node, Read, Workflow
 from ..modules import module_internal_writes, resolve_module
+from ..paths import PathFacts, path_facts
 
 SOFT_KINDS = {"cond", "truth", "return"}
 
@@ -34,12 +35,20 @@ class Leak:
 
 
 class Analysis:
-    def __init__(self, wf: Workflow, oracle: Optional[FeasibilityOracle] = None) -> None:
+    def __init__(self, wf: Workflow, oracle: Optional[FeasibilityOracle] = None,
+                 path_sensitive: bool = True, assume_parameters: bool = False) -> None:
         self.wf = wf
         self.oracle = oracle or NullOracle()
         self.base: Set[str] = set(wf.parameters) | set(wf.builtins)
+        #: Branches and loops whose outcome is decided (phase two, paths.py).
+        self.facts: PathFacts = (path_facts(wf, assume_parameters) if path_sensitive
+                                 else PathFacts())
         self.may = solve(wf, "may", discard=True, base=self.base)
-        self.must = solve(wf, "must", discard=True, base=self.base)
+        self.must = solve(wf, "must", discard=True, base=self.base, facts=self.facts)
+        #: Phase-one (path-insensitive) must analysis, for reporting what
+        #: the path facts removed.
+        self.must_insensitive = (solve(wf, "must", discard=True, base=self.base)
+                                 if self.facts else self.must)
         self.may_nodiscard = solve(wf, "may", discard=False, base=self.base)
         self.writers: Dict[str, List[Node]] = {}
         self.pattern_writers: List[Node] = []

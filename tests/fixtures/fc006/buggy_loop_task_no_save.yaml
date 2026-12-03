@@ -1,0 +1,31 @@
+# expect: FC006 node=inspect_file
+# expect: FC006 node=probe_case
+# A looped task whose answer is never saved or read is lost on every iteration.
+name: fc006_loop_task_no_save
+goal: Inspect files and probe edge cases.
+parameters:
+  files: ["a.py", "b.py"]
+  cases: ["empty", "huge"]
+workflow:
+  - for_each:
+      variable: f
+      in: files
+      steps:
+        - task:
+            name: inspect_file
+            instruction: "Inspect {{f}} and summarise it."
+        - increment: inspected
+  - set_variable:
+      name: done
+      value: 0
+  - while:
+      condition: "done < 2"
+      steps:
+        - task:
+            name: probe_case
+            instruction: "Probe an edge case."
+        - increment: done
+  - task:
+      name: write_report
+      instruction: "Write the report."
+      save_as: report

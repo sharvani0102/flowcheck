@@ -2,7 +2,35 @@
 
 All notable changes to FlowCheck are listed here.
 
-## [Unreleased] - phase one
+## [0.2.0] - phase two
+
+### Added
+- Path analysis (`paths.py`): a value-set analysis over `set_variable`,
+  `increment` and (optionally) parameter values, and an exact evaluator for
+  AgentSPEX conditions. It proves `while` loops that always run at least once
+  and `if`/`switch` arms that are never taken, and the must analysis ignores
+  those paths. This removes the FC002 false positives on ELAIP
+  `failed_workflow_1` and `failed_workflow_3` (and on SWE `passed_workflow_3`
+  with `--assume-parameters`).
+- CLI flags `--assume-parameters` and `--path-insensitive`; matching keyword
+  arguments on `check_file` and `run_checks`.
+- FC006 discarded-output (warning): a `task` in a loop with no `save_as` whose
+  answer nothing reads. Catches Lean4Agent's `probe_edge_case` and
+  `inspect_candidate` problems, which phase one listed as gaps.
+- FC005 traps: non-integer `for_each` `limit` (TypeError), and a `while`
+  `max_iterations` that isn't a number (crashes) or is below 1 (never runs).
+- `drop-loop-save` mutation type (FC006), `tests/test_paths.py`, and fixtures
+  for the path analysis, loop limits and FC006.
+- `scripts/demo.sh`: a scripted walkthrough for live demos.
+
+### Changed
+- `scripts/evaluate.py` writes `results/phase2_eval.json` and
+  `docs/phase2-results.md`, with a phase-one vs phase-two path-analysis table.
+  The phase-one outputs are kept as they were.
+- Annotations updated: 8 of Lean4Agent's 17 documented problems are now
+  caught (was 6); the AgentSPEX review has no remaining missed issues.
+
+## [0.1.0] - phase one
 
 ### Added
 - Project scaffold: `pyproject.toml`, MIT license, third-party notices.

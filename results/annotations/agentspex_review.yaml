@@ -54,8 +54,15 @@ findings:
   reasoning: 'Real issue, a consequence of the skipped discover step above: nothing defines ''paper_paths'',
     so AgentSPEX''s for_each falls back to ["paper_paths"] (control.py:167-169) and runs the body once
     with the variable name as the item. (In this file the loop also has limit: "{{max_papers}}", which
-    is not templated, so slicing raises TypeError before the body runs at all; FlowCheck misses that part,
-    see missed_issues.)'
+    is not templated, so slicing raises TypeError before the body runs at all; that is the FC005 finding
+    on the same node.)'
+- file: discover_arxiv_research.yaml
+  rule: FC005
+  node: for_each paper_path in paper_paths
+  verdict: real
+  reasoning: 'Real issue, added in phase two. limit: "{{max_papers}}" is not template-expanded
+    (control.py:157-161), so AgentSPEX evaluates iteration_list[:"{{max_papers}}"], which raises TypeError
+    (control.py:175-176), and the whole loop step fails. Phase one listed this as a missed issue.'
 - file: discover_arxiv_research.yaml
   rule: FC005
   node: synthesize:comprehensive_research_synthesis
@@ -207,13 +214,9 @@ findings:
     in the step-type set at interpreter.py:191-206, and no other harness code handles it), so the step
     is logged as unknown and skipped (interpreter.py:360-362). Its output_file (the report it was meant
     to write) is never produced.
-missed_issues:
-- file: discover_arxiv_research.yaml
-  line: 43
-  issue: 'for_each `limit: "{{max_papers}}"`: limit is not template-expanded, and iteration_list[:"{{max_papers}}"]
-    raises TypeError (control.py:175-176), so the whole loop step fails. The semantics doc records this
-    (§3.9), but no FlowCheck rule checks it; an FC005 trap for a non-integer limit would. Found while
-    reviewing, not added during evaluation.'
+missed_issues: []
+# Phase one listed one missed issue here: the non-integer for_each limit in
+# discover_arxiv_research.yaml. Phase two's FC005 limit check reports it (see above).
 no_findings_review: 'deep_research_with_module/ (main + 5 modules) and slack_templates/default.yaml have
   no findings. Reading them: every {{...}} read is a declared parameter, a loop variable, or a save_as
   written earlier, module-form parallel blocks set max_workers, and modules return values through `return:`.

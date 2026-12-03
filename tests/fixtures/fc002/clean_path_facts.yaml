@@ -1,0 +1,33 @@
+# Clean, thanks to the path analysis (phase two). Phase one warned on both
+# reads: the while loop could "run zero times" and the if could "skip" its
+# then-branch. Here the counter starts at 0 and the bound is the literal 3,
+# so the loop always runs, and `mode` is always "fast", so the if always
+# takes then.
+name: fc002_clean_path_facts
+goal: Loops and branches whose outcome is known from the YAML.
+workflow:
+  - set_variable:
+      name: attempt
+      value: 0
+  - while:
+      condition: "attempt < 3"
+      max_iterations: 3
+      steps:
+        - task:
+            name: draft_answer
+            instruction: "Draft an answer."
+            save_as: answer
+        - increment: attempt
+  - set_variable:
+      name: mode
+      value: "fast"
+  - if:
+      condition: "mode == fast"
+      then:
+        - task:
+            name: quick_check
+            instruction: "Check {{answer}} quickly."
+            save_as: verdict
+  - task:
+      name: report
+      instruction: "Answer: {{answer}}. Verdict: {{verdict}}."

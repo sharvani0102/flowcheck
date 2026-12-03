@@ -446,11 +446,21 @@ choose, it chooses as follows.
 2. **`problem_statement` and the config keys** are treated as always
    available, even though they are injected only in some runs. This avoids
    false positives.
-3. **Loops may run zero times.** Every `while`, and every `for_each` that isn't
-   over a non-empty YAML list literal, may run zero times
-   (`control.py:167-176, 336-338`). Proving that a particular loop runs at
-   least once needs path-sensitive reasoning, which is phase two (the Z3
-   oracle).
+3. **Loops may run zero times, unless proven otherwise.** Every `while`, and
+   every `for_each` that isn't over a non-empty YAML list literal, may run
+   zero times (`control.py:167-176, 336-338`). Since phase two, `paths.py`
+   proves that a `while` runs at least once when its condition (`§8`) is true
+   for every value its variables can have on first arrival, and that its
+   `max_iterations` is at least 1 (`control.py:327, 336`). Values come from
+   `set_variable` (`eval` of the expanded value, `variables.py:88-96`) and
+   `increment` (`variables.py:57-61`). `if`/`switch` arms that no possible
+   value takes are treated as dead. These facts feed only the
+   definite-assignment (FC002) analysis.
+11. **Parameters are inputs.** Runners overwrite `parameters:` before a run
+    (Lean4Agent `experiments/elaipbench/instance.py:137-142`) and a caller
+    passes its own to a module (`calls.py:226-280`), so the path analysis
+    treats parameter values as unknown unless `--assume-parameters` is given.
+    Values written with `${VAR...}` stay unknown even then.
 4. **Bare identifiers in conditions.** A comparison operand that is never
    defined anywhere in the workflow is a string literal, as at runtime
    (`conditions.py:120`), and is not reported. A comparison operand that *is*

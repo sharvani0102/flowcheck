@@ -1,0 +1,38 @@
+# Clean: every looped task's answer is kept (save_as, templated save_as, or
+# read through prev_output), a step keeps its answer in conversation history,
+# and a task outside a loop is not checked.
+name: fc006_clean_loop_outputs
+goal: Loops that keep their results.
+parameters:
+  files: ["a.py", "b.py"]
+workflow:
+  - for_each:
+      variable: f
+      in: files
+      steps:
+        - task:
+            name: summarise
+            instruction: "Summarise {{f}}."
+            save_as: "summary_{{f}}"
+        - task:
+            name: rate
+            instruction: "Rate {{f}}."
+        - set_variable:
+            name: last_rating
+        - step:
+            name: think
+            instruction: "Think about {{f}}."
+  - for_each:
+      variable: g
+      in: files
+      steps:
+        - task:
+            name: lint
+            instruction: "Lint {{g}}."
+  - task:
+      name: collect
+      instruction: "All lint results: {{prev_output}}"
+      save_as: lint_report
+  - task:
+      name: apply_fix
+      instruction: "Apply the fix with your tools."

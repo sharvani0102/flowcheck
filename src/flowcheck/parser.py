@@ -59,7 +59,23 @@ def parse_text(text: str, path: str = "<string>") -> Workflow:
         data, lines = load_yaml(text)
     except yaml.YAMLError as e:
         raise ParseError(f"YAML syntax error: {e}") from e
-    return build_workflow(data, lines, path)
+    wf = build_workflow(data, lines, path)
+    wf.env_parameters = _env_parameters(text, wf)
+    return wf
+
+
+def _env_parameters(text: str, wf: Workflow) -> set:
+    """Parameters whose value is written with ``${VAR...}``, so the environment
+    can change it (yaml_parser.py:22-74). If the raw text can't be read as
+    YAML on its own, every parameter is treated as environment-dependent."""
+    try:
+        raw = yaml.safe_load(text)
+        params = raw.get("parameters") if isinstance(raw, dict) else None
+    except yaml.YAMLError:
+        return set(wf.parameters)
+    if not isinstance(params, dict):
+        return set(wf.parameters) if wf.parameters else set()
+    return {str(k) for k, v in params.items() if "${" in str(v)}
 
 
 def build_workflow(data: Any, lines: Dict[int, int], path: str) -> Workflow:
@@ -242,7 +258,8 @@ class _Builder:
             return out
         var = _text(body["name"])
         n, out = self._simple("set_variable", f"set_variable:{var}", pending, scope,
-                              path, line)
+                              path, line, extra={"var": var, "value": body.get("value"),
+                                                 "has_value": "value" in body})
         if "value" in body:
             n.reads += template_reads(_text(body["value"]), "value", line)
         # no value -> uses prev_output (variables.py:89), a built-in
@@ -369,13 +386,28 @@ class _Builder:
         body = body if isinstance(body, dict) else {}
         cond = body.get("condition", "")
         h = self.node("while", f"while {_text(cond)}"[:60], scope, path, line,
-                      extra={"condition": _text(cond)})
+                      extra={"condition": _text(cond),
+                             "max_iterations": body.get("max_iterations", 25)})
         self.connect(pending, h.id)
         reads, problem = condition_reads(cond, "condition", line)
         h.reads += reads
         if problem:
             self.trap(h, problem + "; the loop body never runs",
                       "rewrite it as a supported comparison")
+        if "max_iterations" in body:
+            mi = body["max_iterations"]
+            try:
+                n_iter: Optional[int] = int(mi)
+            except (TypeError, ValueError):
+                n_iter = None
+                self.trap(h, f"max_iterations {mi!r} is not a number: AgentSPEX evaluates "
+                             "int(max_iterations), which raises, so the loop step fails "
+                             "and its body never runs (control.py:327)",
+                          "use an integer, e.g. 'max_iterations: 5' (it is not "
+                          "template-expanded)")
+            if n_iter is not None and n_iter < 1:
+                self.trap(h, f"max_iterations is {n_iter}, so the loop body never runs "
+                             "(control.py:336)", "use a positive integer")
         s = self.scope("loop_body", scope, label=h.name, header=h.id, arm="body")
         h.extra["body_scope"] = s
         body_out = self.seq(body.get("steps") or [],
@@ -398,6 +430,16 @@ class _Builder:
                          "(control.py:158-160)")
         if isinstance(src, str):
             h.reads.append(Read(src, src, "in", kind="flat", line=line))
+        limit = body.get("limit")
+        # `if limit: iteration_list[:limit]` (control.py:175-176): any truthy
+        # non-integer raises TypeError, and the whole loop step fails.
+        if limit and not isinstance(limit, int):
+            why = (" It is not template-expanded, so '{{...}}' stays a string."
+                   if has_template(limit) else "")
+            self.trap(h, f"for_each limit {limit!r} is not an integer: AgentSPEX slices the "
+                         "list with it and raises TypeError, so the loop body never runs "
+                         f"(control.py:175-176).{why}",
+                      "use an integer literal, e.g. 'limit: 5'")
         # A non-empty YAML list literal runs at least once (control.py:170-171):
         # model it do-while style so the body is entered unconditionally.
         must_run = isinstance(src, list) and len(src) > 0

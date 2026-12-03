@@ -8,7 +8,7 @@ from typing import List, Optional
 from .findings import ERROR, WARNING, Finding
 from .parser import ParseError, parse_file
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 
 @dataclass
@@ -37,14 +37,23 @@ class FileResult:
         return "pass"
 
 
-def check_file(path: str, rules: Optional[List[str]] = None) -> FileResult:
+def check_file(path: str, rules: Optional[List[str]] = None, *,
+               path_sensitive: bool = True, assume_parameters: bool = False) -> FileResult:
+    """Parse ``path`` and run the rules.
+
+    ``path_sensitive=False`` gives phase-one behaviour (every branch can be
+    taken, every loop can run zero times). ``assume_parameters=True`` treats
+    the YAML's parameter values as the values the workflow runs with.
+    """
     from .checks import run_checks
 
     try:
         wf = parse_file(path)
     except ParseError as e:
         return FileResult(path=str(path), parse_error=str(e))
-    return FileResult(path=str(path), workflow=wf.name, findings=run_checks(wf, rules))
+    return FileResult(path=str(path), workflow=wf.name,
+                      findings=run_checks(wf, rules, path_sensitive=path_sensitive,
+                                          assume_parameters=assume_parameters))
 
 
 __all__ = ["FileResult", "Finding", "ParseError", "check_file", "parse_file", "__version__"]

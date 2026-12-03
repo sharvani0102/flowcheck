@@ -10,7 +10,7 @@ sends the unresolved `{{variable}}` placeholder to the model as literal text, an
 guesses. You pay for the whole run and get a worse answer without knowing why.
 
 FlowCheck is pure Python, deterministic, and makes no LLM calls. It checks all 28 workflows
-used in its evaluation in about 0.3 seconds.
+used in its evaluation in well under a second.
 
 ## Install
 Python 3.10 or newer.
@@ -31,7 +31,14 @@ which breaks an editable install.
 ## Usage
 ```bash
 flowcheck path/to/workflow.yaml [more files or directories] [--format text|json] [--rules FC001,FC004]
+          [--assume-parameters] [--path-insensitive]
 ```
+
+- `--assume-parameters`: treat the YAML's `parameters:` values as the values the workflow
+  runs with. By default they are unknown inputs, because runners and calling workflows
+  overwrite them. This only affects which loops and branches FlowCheck can prove are taken.
+- `--path-insensitive`: phase-one behaviour. Assume every branch can be taken and every loop
+  can run zero times.
 
 Directories are searched for `*.yaml` / `*.yml`. Exit code 0 means no errors, 1 means errors
 were found, and 2 means at least one file could not be parsed. Warnings don't change the
@@ -59,18 +66,56 @@ depends on a path FlowCheck can't prove is taken.
 | Rule | Severity | Catches |
 |---|---|---|
 | FC001 undefined-read | error | A step reads a variable that no reachable earlier step writes and that isn't a parameter or built-in. This includes `{{ x }}` with spaces, which AgentSPEX never substitutes, and a dotted `for_each: in: a.b`, which it looks up as one flat key. |
-| FC002 maybe-undefined | warning | A variable is written on some paths to the reader but not all, e.g. only in one branch, or only inside a loop that may run zero times. |
+| FC002 maybe-undefined | warning | A variable is written on some paths to the reader but not all, e.g. only in one branch, or only inside a loop that may run zero times. Paths FlowCheck can prove are never taken are ignored (see [Path analysis](#path-analysis)). |
 | FC003 scope-leak | error | A value written inside a list-form `parallel` block, a sibling parallel branch, or a called module is read outside it without being exported (`save_as` / `save_results_as`). |
 | FC004 isolated-context | warning | A node that can't see earlier work refers to it: a `task`, or a `step` with no earlier `step` in its conversation history, that receives no earlier output through `{{...}}`. |
-| FC005 runtime-trap | error | A construct AgentSPEX silently mis-executes: an unsupported step type (skipped), a `switch` without a `variable` (always `default`), a condition outside the supported grammar such as `contains` (always false), a module-form `parallel` with no `max_workers` (crashes). |
+| FC005 runtime-trap | error | A construct AgentSPEX silently mis-executes: an unsupported step type (skipped), a `switch` without a `variable` (always `default`), a condition outside the supported grammar such as `contains` (always false), a module-form `parallel` with no `max_workers` (crashes), a non-integer `for_each` `limit` (crashes), a `while` `max_iterations` that isn't a number (crashes) or is below 1 (never runs). |
+| FC006 discarded-output | warning | A `task` inside a loop has no `save_as`, and nothing reads `prev_output` after it, so its answer is lost on every iteration. A warning, because a task may do its work through tools. |
 
 FC001–FC004 are the original phase-one spec. FC005 was added after reading the AgentSPEX
-source turned up these traps.
+source turned up these traps. FC006 and the loop-limit checks in FC005 were added in phase
+two, to close gaps found in the phase-one evaluation.
 
 Loops and `if`/`switch` branches are not scopes in AgentSPEX: they share one context, so a
 value written inside them is still visible afterwards. FlowCheck reports those cases only
 when some path skips the write (FC002). Every rule follows the runtime semantics written
 up, with source citations, in [docs/agentspex-semantics.md](docs/agentspex-semantics.md).
+
+### Path analysis
+Phase one assumed every `while` loop might run zero times. That caused all three FC002
+false positives on the benchmarks, in loops like this one:
+
+```yaml
+- set_variable: {name: recheck_count, value: 0}
+- while:
+    condition: "recheck_count < 3"
+    steps: [ ... save_as: option_judgment ... ]
+- task: { instruction: "... {{option_judgment}} ..." }   # phase one: "may be undefined"
+```
+
+Phase two ([paths.py](src/flowcheck/paths.py)) tracks the values that `set_variable` and
+`increment` give the variables used in conditions. It then evaluates each `if`, `switch` and
+`while` condition with AgentSPEX's own rules (numeric-or-string comparison, `and`/`or`,
+undefined names as string literals) over every combination of possible values. A loop
+counts as always running only if its condition is true on every first arrival. A branch
+counts as dead only if no possible value takes it. The definite-assignment analysis then
+ignores those paths.
+
+It is sound by construction. Anything it can't follow counts as unknown and keeps the
+warning, as in phase one: LLM output, dotted paths, `eval` that computes, or more than 8
+possible values. The path facts only feed FC002, so they can remove warnings but never add
+findings.
+
+**Parameters are unknown by default.** Lean4Agent's benchmark runner overwrites
+`parameters:` before every run (`experiments/elaipbench/instance.py:137-142`), and a calling
+workflow passes its own. So `while fix_attempt < max_fix_attempts` with `max_fix_attempts: 3`
+is only proven to run under `--assume-parameters`. `${VAR:-default}` values stay unknown even
+then.
+
+No SMT solver is needed. The condition grammar has no arithmetic, only comparisons joined by
+`and`/`or`, and each variable has a small finite set of possible values, so enumerating them
+decides every condition exactly. The `FeasibilityOracle` hook is still there for richer
+reasoning later.
 
 ### FC004 is a heuristic
 FC004 looks for a small, fixed list of phrases that refer to earlier work ("your fix", "the
@@ -87,33 +132,49 @@ Expect both kinds of mistake:
 - **Tools as a side channel.** A task can read files earlier steps wrote (`fs_read`, shell,
   `git diff`), which a static check can't see.
 
-## Results (phase one)
-Full tables, generated from `results/phase1_eval.json`:
+## Results
+Full tables, generated from `results/phase2_eval.json`:
+[docs/phase2-results.md](docs/phase2-results.md). Phase one's results are kept in
 [docs/phase1-results.md](docs/phase1-results.md).
+
+**What phase two changed:**
+
+| | Phase one | Phase two |
+|---|---|---|
+| FC002 false positives on the benchmarks | 3 | 1 (0 with `--assume-parameters`) |
+| Lean4Agent's documented problems caught | 6 of 17 | 8 of 17 |
+| Problems visible in the YAML that no rule covers | 3 | 1 |
+| AgentSPEX example issues missed in review | 1 | 0 |
 
 **Lean4Agent's 12 labelled workflows** (6 rejected by Lean4Agent, 6 accepted):
 
 | Rules counted | Rejected workflows flagged | Accepted workflows flagged |
 |---|---|---|
-| Errors only (certain), FC001–FC005 | 3 of 6 | 1 of 6 |
-| Errors or warnings, FC001–FC005 | 6 of 6 | 4 of 6 |
+| Errors only (certain), FC001–FC006 | 3 of 6 | 1 of 6 |
+| Errors or warnings, FC001–FC006 | 5 of 6 | 4 of 6 |
 | Errors only, FC001–FC004 | 1 of 6 | 1 of 6 |
 
+- **ELAIP `failed_workflow_3` now passes, correctly.** Its only phase-one finding was the FC002
+  false positive the path analysis removes. The one problem Lean4Agent documents for it is
+  about the meaning of an output (and refers to steps its YAML no longer has), which needs
+  annotations.
 - **Two of the four flagged "accepted" workflows contain real bugs Lean4Agent misses.**
   - ELAIP-Bench `passed_workflow_3` loops over `in: question_keywords.keywords`. AgentSPEX looks
     that up as one flat key, so the loop runs once over the literal string (FC001).
   - ELAIP-Bench `passed_workflow_1` has a task that says "Source: question_analysis" but never
     receives it (FC004).
-- **The other two are false positives (both warnings).**
-  - SWE-Bench `passed_workflow_3`: a value written inside a `while` loop that always runs at
-    least once (FC002; FlowCheck is path-insensitive).
+- **The other two are false positives (all warnings).**
+  - SWE-Bench `passed_workflow_3`: the fix loop's bound is the parameter `max_fix_attempts`,
+    which a runner could set to 0. The FC002 warning goes away with `--assume-parameters`. Its
+    `revert_changes` task has no `save_as` because it works through tools (FC006).
   - SWE-Bench `passed_workflow_2`: "your fix" in a first step's to-do list (FC004).
 - **Bugs Lean4Agent doesn't report.** Two rejected SWE-Bench workflows contain `contains`
   conditions that are always false and a `switch: on:` that YAML reads as a boolean, so whole
   branches can never run (FC005).
 - **Lean4Agent's documented problems.** Of the 17 problems Lean4Agent lists for its rejected
-  workflows, FlowCheck catches 6. 8 need per-step annotations (phase two), and 3 are
-  FlowCheck gaps (loop steps whose output is never saved).
+  workflows, FlowCheck catches 8. FC006 adds the two looped tasks whose results "evaporate"
+  (`probe_edge_case`, `inspect_candidate`). 8 need per-step annotations, and 1 is a FlowCheck
+  gap: a step that needs earlier exploration without saying so.
 
 **Mutation testing** (bugs injected into the 6 accepted workflows):
 
@@ -124,14 +185,15 @@ Full tables, generated from `results/phase1_eval.json`:
 | move a reader before its writer (FC001) | 13 of 13 |
 | wrap a producer in `parallel` with no export (FC003) | 18 of 18 |
 | turn a history-dependent `step` into a `task` (FC004) | 7 of 12 |
+| remove `save_as` from a task in a loop (FC006) | 10 of 10 |
 | remove a write from one branch (FC002) | no applicable site in these workflows |
 
 Structural recall is high by construction; the FC004 row measures its phrase heuristic.
 
-**AgentSPEX's own example workflows** (16 files): 25 findings, all reviewed as real issues.
+**AgentSPEX's own example workflows** (16 files): 26 findings, all reviewed as real issues.
 Most of them are steps of types the current interpreter has dropped (`save`, `synthesize`,
-`discover`, `evaluate`), which it silently skips. Reviewing them turned up one issue
-FlowCheck misses: a non-integer `for_each` `limit`, which crashes.
+`discover`, `evaluate`), which it silently skips. The non-integer `for_each` `limit` that
+phase one missed is now reported (FC005).
 
 **Graph cross-check.** FlowCheck's parsed graph was compared with Lean4Agent's IR for all
 12 workflows. All 103 differences are reviewed in
@@ -140,10 +202,10 @@ none is a FlowCheck error. They come from Lean4Agent's IR being linearised or ha
 and from two IR files that are stale relative to their YAML.
 
 ## Limitations
-- **Path-insensitive.** FlowCheck assumes every branch can be taken and every loop can run
-  zero times. That causes FC002 false positives when a loop always runs at least once. The
-  analysis has a `FeasibilityOracle` hook ([dataflow.py](src/flowcheck/dataflow.py)) for a
-  phase-two Z3 check to rule out infeasible paths.
+- **Path analysis follows values, not meaning.** It proves a loop runs or a branch is dead
+  only from `set_variable`/`increment` values (and parameters, with `--assume-parameters`).
+  A condition on an LLM's answer is unknown, so both outcomes are assumed. It also doesn't
+  correlate branches: two `if`s on the same unknown flag are treated as independent.
 - **Variables, not fields.** `{{a.b.c}}` is checked as a read of `a`. Whether the value has a
   field `b`, or matches a JSON schema, is out of scope for phase one.
 - **No per-step pre/postconditions.** Problems about what a step's output means ("the
@@ -152,8 +214,9 @@ and from two IR files that are stale relative to their YAML.
   as defined. Module internals are read only to explain FC003 findings in the caller.
 - **Not modelled:** checkpoint resume, `max_workflow_steps` truncation, the runtime's
   continue-after-error behaviour, and work passed between steps through files.
-- **Not yet checked:** outputs that are produced and never used (e.g. a loop step with no
-  `save_as`), and non-integer `for_each` `limit` values.
+- **FC006 covers looped tasks only.** A task outside a loop with no `save_as` often acts
+  through tools, and its answer is still in `prev_output` for the next step, so it isn't
+  flagged.
 
 ## Reproducing the evaluation
 The evaluation and the cross-check test read Lean4Agent as reference material:
@@ -161,7 +224,7 @@ The evaluation and the cross-check test read Lean4Agent as reference material:
 ```bash
 GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 https://github.com/RickySkywalker/Lean4Agent reference/Lean4Agent
 venv/bin/pytest                      # unit tests, rule fixtures, graph cross-check
-venv/bin/python scripts/evaluate.py  # writes results/phase1_eval.json, docs/phase1-results.md, results/demo.txt
+venv/bin/python scripts/evaluate.py  # writes results/phase2_eval.json, docs/phase2-results.md, results/demo.txt
 ```
 
 The results in this repository were produced against Lean4Agent commit `e6a78cb`.
@@ -170,26 +233,20 @@ isn't caught, and a verdict on each finding). `evaluate.py` fails if a review is
 or if it claims a finding that FlowCheck doesn't actually report.
 
 ## Gaps and next steps
-What phase one shows FlowCheck can't do yet, roughly in order of impact:
+Phase two removed the path-insensitivity false positives where values are known, and added
+FC006 and the loop-limit traps. What's left, roughly in order of impact:
 
-1. **FlowCheck can't follow which paths actually run.** It assumes any loop might run zero
-   times, which caused every FC002 warning on the benchmarks; three of them are false
-   positives because the loop always runs.
-2. **FC004's phrase list misses wording outside it.** It caught 7 of 12 injected cases, and
-   it raises false alarms on forward references.
-3. **Problems about what an output means need annotations.** Ungrounded evidence, a stale
+1. **Problems about what an output means need annotations.** Ungrounded evidence, a stale
    verification and a missing retry can't be seen from the YAML alone. These are the 8
-   annotation-dependent problems in the Lean4Agent comparison.
-4. **Outputs that are produced and then dropped aren't checked**, for example a loop step
-   with no `save_as`. Two of the 3 FlowCheck gaps are this.
-
-Phase two should tackle them in this order:
-1. **A Z3-based path-feasibility check**, plugged into the existing `FeasibilityOracle` hook.
-   This removes the FC002 false positives; Lean4Agent's IR already records
-   `loop_executes_at_least_once` for some loops, which gives ready-made test cases.
-2. **Read Lean4Agent's per-step precondition/postcondition annotations**, to cover the
-   meaning-level problems.
-3. **Two cheap structural rules:** a "discarded output" check and a non-integer `limit` check.
+   annotation-dependent problems in the Lean4Agent comparison. Next step: read Lean4Agent's
+   per-step precondition/postcondition annotations.
+2. **FC004's phrase list misses wording outside it.** It caught 7 of 12 injected cases, and
+   it raises false alarms on forward references. A broader pattern ("you've <verb>",
+   "your <noun>"), checked against the mutation set, is the cheap next step.
+3. **Conditions on LLM output stay unknown.** A JSON-schema annotation on a step's
+   `save_as` would let the path analysis reason about fields like `verdict == "pass"`.
+4. **A LeanEvolve hook.** Running FlowCheck on every rewritten workflow before its re-run
+   (see below).
 
 ## Relationship to Lean4Agent
 [Lean4Agent](https://github.com/RickySkywalker/Lean4Agent) (MIT) formally verifies agent
@@ -221,8 +278,8 @@ flowcheck experiments/elaipbench/passed_workflow_1.yaml \
   && (cd FormalAgentLib && lake build StaticSemanticWorkflowExamples.«ELAIP-Bench».passed_workflow_1)
 ```
 
-Exit code 1 (errors) stops the chain. Warnings (exit code 0) let it continue, so FC002 and
-FC004 stay advisory.
+Exit code 1 (errors) stops the chain. Warnings (exit code 0) let it continue, so FC002, FC004 and
+FC006 stay advisory.
 
 **2. Before a benchmark run.** The same gate works in front of Lean4Agent's experiment
 runners, so a broken workflow isn't run over a whole dataset:
@@ -248,7 +305,8 @@ The pieces are separate modules, so each can be used or replaced on its own:
 yamlload.py    YAML loading with line numbers and ${VAR:-default} handling
 parser.py      AgentSPEX YAML  ->  ir.Workflow (control-flow graph, reads, writes, scopes)
 dataflow.py    may/must analyses, witness paths, the FeasibilityOracle hook
-checks/        one module per rule (fc001 ... fc005) plus a registry
+paths.py       value analysis and condition evaluation: loops that always run, dead branches
+checks/        one module per rule (fc001 ... fc006) plus a registry
 report.py      text and JSON output;  cli.py: the flowcheck command
 crosscheck.py  compare FlowCheck's IR with a Lean4Agent Layer-2 IR JSON
 mutate.py      generate buggy variants of a workflow for testing
@@ -269,6 +327,10 @@ for f in res.findings:
 wf = parse_file("experiments/elaipbench/failed_workflow_2.yaml")
 findings = run_checks(wf, rules=["FC001", "FC004"])
 
+# What the path analysis proved (loops that always run, dead branches).
+from flowcheck.paths import path_facts
+print(path_facts(wf, assume_parameter_values=True).reasons)
+
 # Compare a workflow with its Lean4Agent IR.
 mismatches = compare("elaip/failed_workflow_3",
                      "experiments/elaipbench/failed_workflow_3.yaml",
@@ -282,7 +344,8 @@ Ways to extend it:
 - **Add path reasoning.** Pass any object with
   `check(workflow, path) -> True | False | None` as `oracle=` to `run_checks`. FC002 asks it
   about each witness path, and drops the finding when the answer is `False` (infeasible).
-  This is where the phase-two Z3 check plugs in.
+  The built-in path analysis already handles value-decidable conditions; an oracle can add
+  reasoning it lacks, such as annotations on LLM outputs.
 - **Use the JSON output in CI.** `flowcheck --format json` reports every finding with its
   rule, severity, line, node, variable, message and hint; the exit code works as a pass/fail
   gate.

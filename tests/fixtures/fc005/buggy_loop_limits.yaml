@@ -1,0 +1,50 @@
+# expect: FC005 node="for_each item in items"
+# expect: FC005 node="for_each part in parts"
+# expect: FC005 node="while round < 2"
+# expect: FC005 node="while step < 2"
+name: fc005_loop_limits
+goal: Loop limits that crash or stop the loop.
+parameters:
+  items: ["a", "b"]
+  parts: ["x", "y"]
+  max_items: 1
+  round: 0
+  step: 0
+workflow:
+  - for_each:
+      variable: item
+      in: items
+      limit: "{{max_items}}"
+      steps:
+        - task:
+            name: look
+            instruction: "Look at {{item}}."
+            save_as: seen
+  - for_each:
+      variable: part
+      in: parts
+      limit: 1.5
+      steps:
+        - task:
+            name: check_part
+            instruction: "Check {{part}}."
+            save_as: checked
+  - while:
+      condition: "round < 2"
+      max_iterations: many
+      steps:
+        - increment: round
+  - while:
+      condition: "step < 2"
+      max_iterations: 0
+      steps:
+        - increment: step
+  - for_each:
+      variable: ok
+      in: items
+      limit: 2
+      steps:
+        - task:
+            name: fine
+            instruction: "Fine {{ok}}."
+            save_as: fine_out
