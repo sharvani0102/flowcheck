@@ -48,7 +48,8 @@ def test_demo_examples(capsys):
     from conftest import ROOT
     from flowcheck import check_file
 
-    buggy = check_file(str(ROOT / "examples" / "research_agent_buggy.yaml"))
-    assert sorted(f.rule_id for f in buggy.findings) == \
-        ["FC001", "FC002", "FC004", "FC005", "FC005", "FC006"]
+    for name in ("research_agent_buggy.yaml", "research_agent_demo.yaml"):
+        buggy = check_file(str(ROOT / "examples" / name))
+        assert sorted(f.rule_id for f in buggy.findings) == \
+            ["FC001", "FC002", "FC004", "FC005", "FC005", "FC006"]
     assert main([str(ROOT / "examples" / "research_agent_fixed.yaml")]) == 0

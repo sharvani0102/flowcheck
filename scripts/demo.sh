@@ -39,7 +39,7 @@ HAVE_REF=1
 
 section "1. Six bugs in a small agent workflow" \
   "Every one of these runs without crashing in AgentSPEX and quietly gives a worse answer."
-run examples/research_agent_buggy.yaml
+run examples/research_agent_demo.yaml
 
 section "2. The fixed workflow" "Exit code 0: safe to spend LLM calls on."
 run examples/research_agent_fixed.yaml

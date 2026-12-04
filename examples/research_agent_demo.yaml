@@ -1,0 +1,46 @@
+# A small research agent that answers a question from a set of papers.
+
+name: research_agent
+goal: Answer a question from a set of papers.
+parameters:
+  question: "What limits context length in transformers?"
+  papers: ["attention.pdf", "longformer.pdf", "flash.pdf"]
+
+workflow:
+  - task:
+      name: plan
+      instruction: |
+        Plan how to answer: {{question}}
+      save_as: research_plan
+
+  - for_each:
+      variable: paper
+      in: papers
+      limit: "{{max_papers}}"
+      steps:
+        - task:
+            name: read_paper
+            instruction: |
+              Read {{paper}} following {{research_plan}} and take notes.
+
+  - task:
+      name: synthesise
+      instruction: |
+        Using the notes above, answer {{question}}.
+      save_as: draft_answer
+
+  - if:
+      condition: "draft_answer contains 'unsure'"
+      then:
+        - task:
+            name: dig_deeper
+            instruction: "Find more evidence for {{question}}."
+            save_as: extra_evidence
+
+  - task:
+      name: final_answer
+      instruction: |
+        Draft: {{ draft_answer }}
+        Extra evidence: {{extra_evidence}}
+        Write the final answer.
+      save_as: answer
