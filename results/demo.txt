@@ -1,22 +1,109 @@
-FlowCheck demo (run from reference/Lean4Agent, commit e6a78cb; flowcheck 0.2.0)
-One workflow Lean4Agent rejects and one it accepts.
 
-$ flowcheck experiments/SWE_bench_verified/failed_workflow_3.yaml
-experiments/SWE_bench_verified/failed_workflow_3.yaml:38: warning FC004 [orient_and_scan (task)] its instruction says "your fix", referring to earlier work, but this is a task, which has no conversation history and it receives no earlier step's output through {{...}}. Unless it reads that work back from files with a tool, it cannot see it
-    hint: save the earlier result with save_as and pass it with {{...}}
-experiments/SWE_bench_verified/failed_workflow_3.yaml:109: warning FC004 [candidate_file_list (task)] var 'candidate_files_report': its instruction names 'candidate_files_report' in plain text, referring to earlier work, but this is a task, which has no conversation history and it receives no earlier step's output through {{...}}. Unless it reads that work back from files with a tool, it cannot see it
-    hint: pass the earlier result explicitly, e.g. {{candidate_files_report}}
-experiments/SWE_bench_verified/failed_workflow_3.yaml:129: warning FC006 [inspect_candidate (task)] this task runs inside `for_each candidate_path in candidate_file_list` (line 124) but has no save_as, and nothing reads prev_output after it, so its answer is discarded on every iteration
+== 1. Six bugs in a small agent workflow ==
+Every one of these runs without crashing in AgentSPEX and quietly gives a worse answer.
+$ flowcheck examples/research_agent_demo.yaml
+examples/research_agent_demo.yaml:17: error FC005 [for_each paper in papers (for_each)] for_each limit '{{max_papers}}' is not an integer: AgentSPEX slices the list with it and raises TypeError, so the loop body never runs (control.py:175-176). It is not template-expanded, so '{{...}}' stays a string.
+    hint: use an integer literal, e.g. 'limit: 5'
+examples/research_agent_demo.yaml:22: warning FC006 [read_paper (task)] this task runs inside `for_each paper in papers` (line 17) but has no save_as, and nothing reads prev_output after it, so its answer is discarded on every iteration
     hint: add save_as (a templated name such as 'notes_{{item}}' keeps one per iteration), or ignore this if the task only acts through tools
-experiments/SWE_bench_verified/failed_workflow_3.yaml:184: error FC005 [switch (no variable) (switch)] this switch has no string 'variable' key, so AgentSPEX looks up None, no case ever matches, and it always runs 'default' (control.py:405-417). YAML 1.1 read one of its keys as the boolean True (this happens to 'on:', 'yes:', 'no:', 'off:')
-    hint: use 'variable: <name>' (quote YAML keys like 'on')
-experiments/SWE_bench_verified/failed_workflow_3.yaml:264: error FC005 [if post_fix_verification contains 'REPRO_AFTER_FIX: fail' (if)] the condition part 'post_fix_verification contains 'REPRO_AFTER_FIX: fail'' is neither a comparison (== != < > <= >=) nor a variable name, so AgentSPEX evaluates it as false every time (conditions.py:142-206); the 'then' branch never runs
+examples/research_agent_demo.yaml:27: warning FC004 [synthesise (task)] its instruction says "above", referring to earlier work, but this is a task, which has no conversation history and it receives no earlier step's output through {{...}}. Unless it reads that work back from files with a tool, it cannot see it
+    hint: pass the earlier result explicitly, e.g. {{research_plan}}
+examples/research_agent_demo.yaml:33: error FC005 [if draft_answer contains 'unsure' (if)] the condition part 'draft_answer contains 'unsure'' is neither a comparison (== != < > <= >=) nor a variable name, so AgentSPEX evaluates it as false every time (conditions.py:142-206); the 'then' branch never runs
     hint: rewrite it as a supported comparison, or compute a flag with a step and test that
-experiments/SWE_bench_verified/failed_workflow_3.yaml:311: warning FC004 [create_and_submit_patch (task)] its instruction says "your changes", referring to earlier work, but this is a task, which has no conversation history and it receives no earlier step's output through {{...}}. Unless it reads that work back from files with a tool, it cannot see it
+examples/research_agent_demo.yaml:41: error FC001 [final_answer (task)] var ' draft_answer ': placeholder {{ draft_answer }} has spaces inside the braces; AgentSPEX looks up the key ' draft_answer ' literally and never substitutes it (templates.py:12-20)
+    hint: write {{draft_answer}}
+examples/research_agent_demo.yaml:41: warning FC002 [final_answer (task)] var 'extra_evidence': {{extra_evidence}} may be undefined here: it is not written when `draft_answer contains 'unsure'` is false (line 33)
+    hint: make sure 'extra_evidence' is written on every path, e.g. initialise it with set_variable before the branch or loop
+3 error(s), 3 warning(s) in 1 file(s)
+[exit code 1]
+
+== 2. The fixed workflow ==
+Exit code 0: safe to spend LLM calls on.
+$ flowcheck examples/research_agent_fixed.yaml
+0 error(s), 0 warning(s) in 1 file(s)
+[exit code 0]
+
+== 3. A workflow Lean4Agent rejects ==
+FlowCheck finds its problems in milliseconds, plus two runtime traps Lean4Agent doesn't report.
+$ flowcheck reference/Lean4Agent/experiments/SWE_bench_verified/failed_workflow_3.yaml
+reference/Lean4Agent/experiments/SWE_bench_verified/failed_workflow_3.yaml:38: warning FC004 [orient_and_scan (task)] its instruction says "your fix", referring to earlier work, but this is a task, which has no conversation history and it receives no earlier step's output through {{...}}. Unless it reads that work back from files with a tool, it cannot see it
+    hint: save the earlier result with save_as and pass it with {{...}}
+reference/Lean4Agent/experiments/SWE_bench_verified/failed_workflow_3.yaml:109: warning FC004 [candidate_file_list (task)] var 'candidate_files_report': its instruction names 'candidate_files_report' in plain text, referring to earlier work, but this is a task, which has no conversation history and it receives no earlier step's output through {{...}}. Unless it reads that work back from files with a tool, it cannot see it
+    hint: pass the earlier result explicitly, e.g. {{candidate_files_report}}
+reference/Lean4Agent/experiments/SWE_bench_verified/failed_workflow_3.yaml:129: warning FC006 [inspect_candidate (task)] this task runs inside `for_each candidate_path in candidate_file_list` (line 124) but has no save_as, and nothing reads prev_output after it, so its answer is discarded on every iteration
+    hint: add save_as (a templated name such as 'notes_{{item}}' keeps one per iteration), or ignore this if the task only acts through tools
+reference/Lean4Agent/experiments/SWE_bench_verified/failed_workflow_3.yaml:184: error FC005 [switch (no variable) (switch)] this switch has no string 'variable' key, so AgentSPEX looks up None, no case ever matches, and it always runs 'default' (control.py:405-417). YAML 1.1 read one of its keys as the boolean True (this happens to 'on:', 'yes:', 'no:', 'off:')
+    hint: use 'variable: <name>' (quote YAML keys like 'on')
+reference/Lean4Agent/experiments/SWE_bench_verified/failed_workflow_3.yaml:264: error FC005 [if post_fix_verification contains 'REPRO_AFTER_FIX: fail' (if)] the condition part 'post_fix_verification contains 'REPRO_AFTER_FIX: fail'' is neither a comparison (== != < > <= >=) nor a variable name, so AgentSPEX evaluates it as false every time (conditions.py:142-206); the 'then' branch never runs
+    hint: rewrite it as a supported comparison, or compute a flag with a step and test that
+reference/Lean4Agent/experiments/SWE_bench_verified/failed_workflow_3.yaml:311: warning FC004 [create_and_submit_patch (task)] its instruction says "your changes", referring to earlier work, but this is a task, which has no conversation history and it receives no earlier step's output through {{...}}. Unless it reads that work back from files with a tool, it cannot see it
     hint: pass the earlier result explicitly, e.g. {{candidate_file_list}} or {{candidate_files_report}} or {{fix_adjustment}}
 2 error(s), 4 warning(s) in 1 file(s)
 [exit code 1]
 
-$ flowcheck experiments/SWE_bench_verified/passed_workflow_1.yaml
+== 4. A workflow Lean4Agent accepts, with a real bug ==
+'in: question_keywords.keywords' is looked up as one flat key, so the loop runs once over a literal string.
+$ flowcheck reference/Lean4Agent/experiments/elaipbench/passed_workflow_3.yaml
+reference/Lean4Agent/experiments/elaipbench/passed_workflow_3.yaml:104: error FC001 [for_each keyword in question_keywords.keywords (for_each)] var 'question_keywords.keywords': for_each 'in: question_keywords.keywords' is looked up as one flat key, not a dotted path (control.py:167-169), so the loop runs once over the literal string 'question_keywords.keywords'
+    hint: first save the list to its own variable (e.g. a task with save_as), then loop over that
+1 error(s), 0 warning(s) in 1 file(s)
+[exit code 1]
+
+== 5. Phase two: path analysis removes false alarms ==
+Phase one assumed this loop might run zero times. 'recheck_count = 0; while recheck_count < 3' always runs.
+-- phase one behaviour --
+$ flowcheck reference/Lean4Agent/experiments/elaipbench/failed_workflow_1.yaml --rules FC002 --path-insensitive
+reference/Lean4Agent/experiments/elaipbench/failed_workflow_1.yaml:219: warning FC002 [finalize_multi_answer (task)] var 'option_judgment': {{option_judgment}} may be undefined here: it is not written when `while recheck_count < 3` runs zero times (line 183)
+    hint: make sure 'option_judgment' is written on every path, e.g. initialise it with set_variable before the branch or loop
+0 error(s), 1 warning(s) in 1 file(s)
+[exit code 0]
+-- phase two (default) --
+$ flowcheck reference/Lean4Agent/experiments/elaipbench/failed_workflow_1.yaml --rules FC002
 0 error(s), 0 warning(s) in 1 file(s)
 [exit code 0]
+
+== 6. Parameters are inputs, unless you say otherwise ==
+This loop's bound is a parameter a runner could set to 0, so the warning stays by default.
+$ flowcheck reference/Lean4Agent/experiments/SWE_bench_verified/passed_workflow_3.yaml --rules FC002
+reference/Lean4Agent/experiments/SWE_bench_verified/passed_workflow_3.yaml:394: warning FC002 [create_patch (task)] var 'fix_description': {{fix_description}} may be undefined here: it is not written when `while fix_attempt < max_fix_attempts` runs zero times (line 185)
+    hint: make sure 'fix_description' is written on every path, e.g. initialise it with set_variable before the branch or loop
+0 error(s), 1 warning(s) in 1 file(s)
+[exit code 0]
+$ flowcheck reference/Lean4Agent/experiments/SWE_bench_verified/passed_workflow_3.yaml --rules FC002 --assume-parameters
+0 error(s), 0 warning(s) in 1 file(s)
+[exit code 0]
+
+== 7. Speed: every workflow in the evaluation ==
+28 files, no LLM calls.
+$ time flowcheck <28 workflows>
+31 error(s), 16 warning(s) in 28 file(s)
+
+real	0m0.482s
+user	0m0.460s
+sys	0m0.022s
+
+== 8. In CI: JSON output and exit codes ==
+Errors exit 1 and stop the pipeline; warnings are advisory.
+$ flowcheck examples/research_agent_buggy.yaml --format json | head -20
+{
+  "flowcheck_version": "0.2.0",
+  "files": [
+    {
+      "path": "examples/research_agent_buggy.yaml",
+      "workflow": "research_agent",
+      "verdict": "fail",
+      "parse_error": null,
+      "findings": [
+        {
+          "rule_id": "FC005",
+          "severity": "error",
+          "node_id": "workflow[1].for_each",
+          "message": "for_each limit '{{max_papers}}' is not an integer: AgentSPEX slices the list with it and raises TypeError, so the loop body never runs (control.py:175-176). It is not template-expanded, so '{{...}}' stays a string.",
+          "hint": "use an integer literal, e.g. 'limit: 5'",
+          "node_name": "for_each paper in papers",
+          "node_type": "for_each",
+          "line": 18,
+          "variable": null
+        },
+
+Done.
